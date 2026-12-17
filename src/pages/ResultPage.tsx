@@ -64,7 +64,6 @@ export default function ResultPage({ analysis, pb, snapshot, onRetry, onHome, on
   const [name, setName] = useState(cfg.label);
 
   const sessionId = useMemo(() => {
-    // find this session in snapshot by timestamp+configHash (latest match)
     const s = snapshot?.sessions.find((x) => x.configHash === cfg.configHash && x.timestamp === run.finishedAt);
     return s?.id;
   }, [snapshot, cfg.configHash, run.finishedAt]);
@@ -88,7 +87,10 @@ export default function ResultPage({ analysis, pb, snapshot, onRetry, onHome, on
   }, previous), [previous, cfg.gameMode, metrics.accuracy, metrics.medianTimeMs, metrics.correctCount]);
 
   const patterns = weakTags.filter((s) => s.weaknessScore > 0).slice(0, 4);
-  const wrongRows = attempts.map((a, i) => ({ a, no: i + 1 })).filter((r) => !r.a.isCorrect);
+  const wrong = useMemo(() => attempts.filter((a) => !a.isCorrect), [attempts]);
+  const avgMs = metrics.avgTimeMs || metrics.medianTimeMs || 0;
+  const faster = useMemo(() => attempts.filter((a) => a.totalTimeMs < avgMs), [attempts, avgMs]);
+  const slower = useMemo(() => attempts.filter((a) => a.totalTimeMs > avgMs), [attempts, avgMs]);
   const isPerfect = metrics.totalQuestions > 0 && metrics.accuracy === 1;
   const showConfetti = isPerfect || pb.isPersonalBest;
   const title = currentRecord?.customName || name || cfg.label;
@@ -99,9 +101,9 @@ export default function ResultPage({ analysis, pb, snapshot, onRetry, onHome, on
   };
 
   return (
-    <div className="min-h-dvh bg-app safe-bottom pb-10 text-ink safe-top">
-      <div className="mx-auto w-full max-w-2xl px-4 pt-3 sm:px-6">
-        <header className="safe-top flex items-center justify-between gap-2">
+    <div className="min-h-dvh bg-app pb-10 text-ink">
+      <div className="mx-auto w-full max-w-2xl px-4 pt-5 sm:px-6">
+        <header className="flex items-center justify-between gap-2">
           <button type="button" onClick={onHome} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-panel px-3 text-sm font-semibold text-ink transition active:scale-95 hover:bg-panel2">
             <ArrowLeftIcon size={16} /> Beranda
           </button>
@@ -144,10 +146,25 @@ export default function ResultPage({ analysis, pb, snapshot, onRetry, onHome, on
         </section>
 
         <section className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="card p-4"><p className="field-label">Benar</p><p className="tnum mt-2 text-2xl font-bold text-ink">{metrics.correctCount}<span className="text-sm font-semibold text-muted">/{metrics.totalQuestions}</span></p></div>
-          <div className="card p-4"><p className="field-label">Ketepatan</p><p className="tnum mt-2 text-2xl font-bold text-ink">{formatPercent(metrics.accuracy)}</p></div>
-          <div className="card p-4"><p className="field-label">Kecepatan</p><p className="tnum mt-2 text-2xl font-bold text-ink">{formatSeconds(metrics.medianTimeMs)}</p><p className="text-[10px] text-muted">dtk/soal</p></div>
-          <div className="card p-4"><p className="field-label">Total Waktu</p><p className="tnum mt-2 text-2xl font-bold text-ink">{formatClock(run.totalTimeMs)}</p></div>
+          <div className="card min-w-0 p-4">
+            <p className="field-label">Benar</p>
+            <p className="tnum mt-2 whitespace-nowrap text-[clamp(1.2rem,4.5vw,1.6rem)] font-bold leading-none text-ink">
+              {metrics.correctCount}<span className="text-[0.75em] font-semibold text-muted">/{metrics.totalQuestions}</span>
+            </p>
+          </div>
+          <div className="card min-w-0 p-4">
+            <p className="field-label">Ketepatan</p>
+            <p className="tnum mt-2 whitespace-nowrap text-[clamp(1.2rem,4.5vw,1.6rem)] font-bold leading-none text-ink">{formatPercent(metrics.accuracy)}</p>
+          </div>
+          <div className="card min-w-0 p-4">
+            <p className="field-label">Kecepatan</p>
+            <p className="tnum mt-2 whitespace-nowrap text-[clamp(1.2rem,4.5vw,1.6rem)] font-bold leading-none text-ink">{formatSeconds(metrics.medianTimeMs)}</p>
+            <p className="mt-1 text-[10px] text-muted">dtk/soal</p>
+          </div>
+          <div className="card min-w-0 p-4">
+            <p className="field-label">Total Waktu</p>
+            <p className="tnum mt-2 whitespace-nowrap text-[clamp(1.2rem,4.5vw,1.6rem)] font-bold leading-none text-ink">{formatClock(run.totalTimeMs)}</p>
+          </div>
         </section>
 
         <section className="card mt-4 p-4 sm:p-5">
@@ -178,36 +195,76 @@ export default function ResultPage({ analysis, pb, snapshot, onRetry, onHome, on
 
         <section className="card mt-4 p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold tracking-tight text-ink">Jawaban yang Salah</h2>
-            <span className="tnum rounded-full bg-panel2 px-2.5 py-0.5 text-[11px] font-semibold text-muted">{wrongRows.length} soal</span>
+            <h2 className="text-sm font-bold tracking-tight text-ink">{wrong.length} Soal Salah</h2>
+            <span className="text-[11px] text-muted">Perlu diulang</span>
           </div>
-          {wrongRows.length === 0 ? (
-            <p className="mt-3 text-sm text-muted">Semua jawaban benar. Mantap!</p>
+          {wrong.length === 0 ? (
+            <div className="mt-3 flex items-center gap-3 rounded-2xl bg-good/10 p-4">
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-good text-white"><CheckIcon size={18} /></span>
+              <p className="text-sm font-medium text-ink">Semua jawaban benar!</p>
+            </div>
           ) : (
-            <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-[10px] tracking-wider text-muted uppercase">
-                    <th className="py-2 pr-2 font-semibold">Soal</th>
-                    <th className="py-2 pr-2 text-right font-semibold">Jawabanmu</th>
-                    <th className="py-2 text-right font-semibold">Yang Benar</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {wrongRows.map(({ a, no }) => (
-                    <tr key={`${a.questionText}-${no}`}>
-                      <td className="tnum py-2.5 pr-2 font-semibold text-ink">{formatQuestion(a.questionText)}</td>
-                      <td className="tnum py-2.5 pr-2 text-right font-bold text-bad">{formatAnswer(a.userAnswer)}</td>
-                      <td className="tnum py-2.5 text-right font-bold text-good">{formatAnswer(a.correctAnswer)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="mt-3 space-y-2.5">
+              {wrong.map((a, i) => (
+                <div key={`${a.questionText}-${i}`} className="rounded-2xl border border-line bg-panel2/60 p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="tnum min-w-0 text-base font-bold text-ink">{formatQuestion(a.questionText)} = ?</p>
+                    <span className="tnum shrink-0 text-[11px] text-muted">{formatSeconds(a.totalTimeMs)} dtk</span>
+                  </div>
+                  <p className="mt-1 text-sm"><span className="text-muted">Jawabanmu: </span><span className="tnum font-bold text-bad">{formatAnswer(a.userAnswer)}</span></p>
+                  <p className="mt-0.5 text-sm"><span className="text-muted">Seharusnya: </span><span className="tnum font-bold text-good">{formatAnswer(a.correctAnswer)}</span></p>
+                </div>
+              ))}
             </div>
           )}
         </section>
 
-        <div className="mt-5 grid grid-cols-2 gap-3">
+        <section className="card mt-4 p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold tracking-tight text-ink">Di Atas Rata-rata</h2>
+            <span className="chip chip-active">{faster.length} Soal ({'<'} {formatSeconds(avgMs)} dtk)</span>
+          </div>
+          {faster.length === 0 ? (
+            <p className="mt-3 text-sm text-muted">Belum ada soal yang lebih cepat dari rata-rata sesi ini.</p>
+          ) : (
+            <div className="mt-3 space-y-2">
+              {faster.map((a, i) => (
+                <div key={`${a.questionText}-f-${i}`} className="flex items-center justify-between gap-3 rounded-xl bg-panel2/60 px-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="tnum truncate text-sm font-semibold text-ink">{formatQuestion(a.questionText)} = {formatAnswer(a.correctAnswer)}</p>
+                  </div>
+                  <span className="tnum shrink-0 text-xs font-semibold text-good">{formatSeconds(a.totalTimeMs)} dtk</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="card mt-4 p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold tracking-tight text-ink">Di Bawah Rata-rata</h2>
+            <span className="chip bg-warn/10 text-warn border-warn/20">{slower.length} Soal ({'>'} {formatSeconds(avgMs)} dtk)</span>
+          </div>
+          {slower.length === 0 ? (
+            <p className="mt-3 text-sm text-muted">Tidak ada soal yang lebih lambat dari rata-rata sesi ini.</p>
+          ) : (
+            <div className="mt-3 space-y-2">
+              {slower.map((a, i) => (
+                <div key={`${a.questionText}-s-${i}`} className="flex items-center justify-between gap-3 rounded-xl bg-panel2/60 px-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="tnum truncate text-sm font-semibold text-ink">
+                      {formatQuestion(a.questionText)} = {formatAnswer(a.correctAnswer)}
+                      {!a.isCorrect && <span className="text-muted"> (jawabanmu {formatAnswer(a.userAnswer)})</span>}
+                    </p>
+                  </div>
+                  <span className="tnum shrink-0 text-xs font-semibold text-warn">{formatSeconds(a.totalTimeMs)} dtk</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <div className="mt-6 grid grid-cols-2 gap-3 pb-2">
           <button type="button" onClick={onHome} className="btn-secondary w-full"><HomeIcon size={17} /> Ke Beranda</button>
           <button type="button" onClick={onRetry} className="btn-primary w-full"><PlayIcon size={17} /> Main Lagi</button>
         </div>

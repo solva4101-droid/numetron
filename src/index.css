@@ -101,8 +101,6 @@
 }
 
 .tnum { font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
-.safe-top { padding-top: max(env(safe-area-inset-top), 28px); }
-.safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 16px); }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 

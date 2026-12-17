@@ -456,7 +456,7 @@ export default function TestArenaPage({ config, appSettings, onFinish, onExit }:
         <CountdownOverlay totalQuestions={isTimeMode ? Math.max(1, Math.round(durationMs / 1000)) : total} subtitle={isTimeMode ? `Mode waktu ${Math.round(durationMs / 60000)} menit - fokus mulai sekarang` : undefined} onComplete={handleCountdownDone} />
       ) : (
         <>
-          <header className="safe-top mx-auto w-full max-w-md px-4">
+          <header className=" mx-auto w-full max-w-md px-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2.5">
                 <button
@@ -569,7 +569,7 @@ export default function TestArenaPage({ config, appSettings, onFinish, onExit }:
           </main>
 
           <footer className="mx-auto w-full max-w-md px-3 sm:px-4">
-            <div className="safe-bottom">
+            <div className="">
               <Numpad
                 allowNegative={allowNegative}
                 negativeActive={isNegative}

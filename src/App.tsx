@@ -428,7 +428,6 @@ function AppRouter() {
   if (screen === 'arena' && config) {
     return (
       <>
-      <div className="status-bar-shield fixed inset-x-0 top-0 z-40 bg-app" style={{ height: 'max(env(safe-area-inset-top, 0px), 28px)' }} aria-hidden="true" />
       <TestArenaPage
         key={arenaKey}
         config={config}
@@ -443,14 +442,15 @@ function AppRouter() {
   if (screen === 'result' && result) {
     return (
       <>
-      <div className="status-bar-shield fixed inset-x-0 top-0 z-40 bg-app" style={{ height: 'max(env(safe-area-inset-top, 0px), 28px)' }} aria-hidden="true" />
       <ResultPage
         analysis={result.analysis}
         pb={result.pb}
+        snapshot={snapshot}
         onRetry={handleRetry}
         onHome={handleHome}
         onDrill={handleDrill}
         onHistory={handleOpenHistory}
+        onRenameSession={handleRenameSession}
       />
       </>
     );
@@ -459,7 +459,6 @@ function AppRouter() {
   if (screen === 'setup') {
     return (
       <>
-      <div className="status-bar-shield fixed inset-x-0 top-0 z-40 bg-app" style={{ height: 'max(env(safe-area-inset-top, 0px), 28px)' }} aria-hidden="true" />
       <SetupPage
         initialConfig={config}
         onStart={handleStart}
@@ -473,7 +472,6 @@ function AppRouter() {
   const detailSession = detailSessionId ? snapshot.sessions.find((s) => s.id === detailSessionId) ?? null : null;
   return (
     <>
-      <div className="status-bar-shield fixed inset-x-0 top-0 z-40 bg-app" style={{ height: 'max(env(safe-area-inset-top, 0px), 28px)' }} aria-hidden="true" />
       {screen === 'historyDetail' && detailSession ? (
         <HistoryDetailPage
           session={detailSession}

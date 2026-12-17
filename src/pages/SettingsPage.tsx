@@ -161,7 +161,7 @@ export default function SettingsPage({ onBack, onDataChanged }: SettingsPageProp
   };
 
   return (
-    <div className="min-h-dvh bg-app px-4 pt-5 pb-28 safe-top">
+    <div className="min-h-dvh bg-app px-4 pt-5 pb-28">
       <div className="mx-auto max-w-lg">
         <header className="mb-5 flex items-center gap-2">
           <button type="button" onClick={onBack} className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-panel text-muted hover:text-ink" aria-label="Kembali">

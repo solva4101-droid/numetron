@@ -64,7 +64,7 @@ export default function UpdaterDialog() {
       role="dialog"
       aria-modal="true"
       aria-labelledby="update-dialog-title"
-      style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 0.75rem)' }}
+
     >
       <div
         className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"

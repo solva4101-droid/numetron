@@ -1,6 +1,7 @@
-/** Format durasi mm:ss (atau hh:mm:ss bila ≥ 1 jam). */
+/** Format durasi mm:ss (atau hh:mm:ss bila 1 jam atau lebih). */
 export function formatClock(ms: number): string {
-  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const safe = Number.isFinite(ms) && ms > 0 ? ms : 0;
+  const totalSec = Math.max(0, Math.floor(safe / 1000));
   const h = Math.floor(totalSec / 3600);
   const m = Math.floor((totalSec % 3600) / 60);
   const s = totalSec % 60;
@@ -11,7 +12,8 @@ export function formatClock(ms: number): string {
 
 /** Detik dengan pemisah desimal Indonesia, mis. 4,1. */
 export function formatSeconds(ms: number, digits = 1): string {
-  const sec = Math.max(0, ms) / 1000;
+  const safe = Number.isFinite(ms) && ms > 0 ? ms : 0;
+  const sec = safe / 1000;
   return sec.toLocaleString('id-ID', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
@@ -23,7 +25,8 @@ export function formatAnswer(value: number | null | undefined): string {
 
 /** Format persentase bulat. */
 export function formatPercent(ratio: number): string {
-  return `${Math.round(ratio * 100)}%`;
+  const safe = Number.isFinite(ratio) ? Math.min(1, Math.max(0, ratio)) : 0;
+  return `${Math.round(safe * 100)}%`;
 }
 
 /** Format ukuran byte yang ramah manusia. */

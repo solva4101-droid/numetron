@@ -73,7 +73,7 @@ export default function HistoryDetailPage({ session, onBack, onStartDrill }: His
   };
 
   return (
-    <div className="min-h-dvh bg-app safe-bottom px-4 pt-5 pb-28 safe-top">
+    <div className="min-h-dvh bg-app px-4 pt-5 pb-36">
       <div className="mx-auto max-w-lg">
         <header className="mb-4 flex items-start gap-3">
           <button type="button" onClick={onBack} className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-panel text-muted hover:text-ink" aria-label="Kembali ke Riwayat">
@@ -89,19 +89,21 @@ export default function HistoryDetailPage({ session, onBack, onStartDrill }: His
           </div>
         </header>
 
-        <section className="grid grid-cols-3 gap-3">
-          <div className="card p-3">
+        <section className="grid grid-cols-3 gap-2 sm:gap-3">
+          <div className="card min-w-0 p-2.5 sm:p-3">
             <p className="field-label">Rata-rata</p>
-            <p className="tnum mt-2 text-2xl font-bold text-ink">{formatSeconds(avgMs)}</p>
-            <p className="text-[10px] text-muted">dtk</p>
+            <p className="tnum mt-2 whitespace-nowrap text-[clamp(1.05rem,4.2vw,1.5rem)] font-bold leading-none text-ink">{formatSeconds(avgMs)}</p>
+            <p className="mt-1 text-[10px] text-muted">dtk</p>
           </div>
-          <div className="card p-3">
+          <div className="card min-w-0 p-2.5 sm:p-3">
             <p className="field-label">Benar</p>
-            <p className="tnum mt-2 text-2xl font-bold text-good">{session.correctCount} / {session.totalQuestions}</p>
+            <p className="tnum mt-2 whitespace-nowrap text-[clamp(1.05rem,4.2vw,1.5rem)] font-bold leading-none text-good">{session.correctCount}/{session.totalQuestions}</p>
+            <p className="mt-1 text-[10px] text-muted">soal</p>
           </div>
-          <div className="card p-3">
+          <div className="card min-w-0 p-2.5 sm:p-3">
             <p className="field-label">Salah</p>
-            <p className="tnum mt-2 text-2xl font-bold text-bad">{Math.max(0, session.totalQuestions - session.correctCount)} Soal</p>
+            <p className="tnum mt-2 whitespace-nowrap text-[clamp(1.05rem,4.2vw,1.5rem)] font-bold leading-none text-bad">{Math.max(0, session.totalQuestions - session.correctCount)}</p>
+            <p className="mt-1 text-[10px] text-muted">soal</p>
           </div>
         </section>
 

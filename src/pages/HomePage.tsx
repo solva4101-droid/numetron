@@ -97,7 +97,7 @@ export default function HomePage({
   };
 
   return (
-    <main className="min-h-dvh bg-app px-4 pt-5 pb-40 safe-top">
+    <main className="min-h-dvh bg-app px-4 pt-5 pb-48">
       <div className="mx-auto max-w-lg">
         <header className="mb-5 flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -269,9 +269,9 @@ export default function HomePage({
         </section>
       </div>
 
-      <div className="fixed inset-x-0 z-20 px-4" style={{ bottom: 'calc(76px + env(safe-area-inset-bottom))' }}>
-        <div className="mx-auto max-w-lg">
-          <button type="button" onClick={handleStart} className="btn-primary w-full py-4 text-base">
+      <div className="fixed inset-x-0 z-20 px-4" style={{ bottom: 'calc(76px + 16px)' }}>
+        <div className="mx-auto max-w-lg rounded-2xl bg-app/95 pt-2 pb-1 backdrop-blur-sm">
+          <button type="button" onClick={handleStart} className="btn-primary w-full py-4 text-base shadow-[0_4px_0_var(--app-play-lip)]">
             <PlayIcon size={20} /> Mulai
           </button>
         </div>

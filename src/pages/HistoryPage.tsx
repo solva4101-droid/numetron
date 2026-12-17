@@ -93,7 +93,7 @@ export default function HistoryPage({ snapshot, onBack, onDrill, onRenameSession
   };
 
   return (
-    <div className="min-h-dvh bg-app px-4 pt-5 pb-28 safe-top">
+    <div className="min-h-dvh bg-app px-4 pt-5 pb-28">
       <div className="mx-auto max-w-lg">
         <header className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -256,7 +256,7 @@ export default function HistoryPage({ snapshot, onBack, onDrill, onRenameSession
       </div>
 
       {selectMode && selectedIds.size > 0 && (
-        <div className="fixed inset-x-0 z-20 px-4" style={{ bottom: 'calc(76px + env(safe-area-inset-bottom))' }}>
+        <div className="fixed inset-x-0 z-20 px-4" style={{ bottom: 'calc(76px + 12px)' }}>
           <div className="mx-auto max-w-lg">
             <button type="button" onClick={() => void doDeleteMany()} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-bad px-4 text-sm font-bold text-white shadow-lg">
               <TrashIcon size={16} /> Hapus {selectedIds.size} Sesi Terpilih

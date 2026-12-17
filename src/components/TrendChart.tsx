@@ -153,6 +153,7 @@ export default function TrendChart({ sessions, metric, height = 200 }: TrendChar
         y: isSpeed
           ? {
               beginAtZero: false,
+              grace: '15%',
               grid: { color: palette.grid },
               border: { display: false },
               ticks: {
@@ -166,6 +167,7 @@ export default function TrendChart({ sessions, metric, height = 200 }: TrendChar
           : {
               min: 0,
               max: 100,
+              grace: '8%',
               grid: { color: palette.grid },
               border: { display: false },
               ticks: {

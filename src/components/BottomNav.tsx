@@ -16,7 +16,7 @@ const items: { id: NavTab; label: string; Icon: typeof HomeIcon }[] = [
 
 export default function BottomNav({ active, onChange }: BottomNavProps) {
   return (
-    <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line/60 bg-panel/95 backdrop-blur">
+    <nav className=" fixed inset-x-0 bottom-0 z-30 border-t border-line/60 bg-panel/95 backdrop-blur">
       <div className="mx-auto grid max-w-lg grid-cols-3 px-2 pt-2 pb-1">
         {items.map(({ id, label, Icon }) => {
           const isActive = active === id;

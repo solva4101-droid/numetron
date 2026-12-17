@@ -18,6 +18,7 @@ interface HistoryPageProps {
   onRenameSession?: (id: string, name: string) => Promise<void> | void;
   onDeleteSession?: (id: string) => Promise<void> | void;
   onDeleteSessions?: (ids: string[]) => Promise<void> | void;
+  onOpenDetail?: (id: string) => void;
 }
 
 function friendlyTime(ts: number): string {
@@ -41,7 +42,7 @@ function modeBadge(s: SessionRecord): string {
   return `${s.totalQuestions} Soal`;
 }
 
-export default function HistoryPage({ snapshot, onBack, onDrill, onRenameSession, onDeleteSession, onDeleteSessions }: HistoryPageProps) {
+export default function HistoryPage({ snapshot, onBack, onDrill, onRenameSession, onDeleteSession, onDeleteSessions, onOpenDetail }: HistoryPageProps) {
   useEffect(() => { window.scrollTo(0, 0); }, []);
   const summary = useMemo(() => computeGlobalSummary(snapshot.sessions), [snapshot.sessions]);
   const weak = useMemo(() => topWeakTags(snapshot.tagStats, 5), [snapshot.tagStats]);
@@ -92,7 +93,7 @@ export default function HistoryPage({ snapshot, onBack, onDrill, onRenameSession
   };
 
   return (
-    <div className="min-h-dvh bg-app px-4 pt-5 pb-28">
+    <div className="min-h-dvh bg-app px-4 pt-5 pb-28 safe-top">
       <div className="mx-auto max-w-lg">
         <header className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -198,17 +199,22 @@ export default function HistoryPage({ snapshot, onBack, onDrill, onRenameSession
                 const isConfirmDelete = confirmDeleteId === s.id;
                 const checked = selectedIds.has(s.id);
                 return (
-                  <div key={s.id} className={cn('card p-4', selectMode && checked && 'border-accent ring-1 ring-accent/20')}>
+                  <div key={s.id} className={cn('card p-4', selectMode && checked && 'border-accent ring-1 ring-accent/20', !selectMode && onOpenDetail && 'cursor-pointer hover:border-accent/40')}
+  onClick={() => { if (!selectMode && !isEditing && !isConfirmDelete && onOpenDetail) onOpenDetail(s.id); }}
+  role={!selectMode && onOpenDetail ? 'button' : undefined}
+  tabIndex={!selectMode && onOpenDetail ? 0 : undefined}
+  onKeyDown={(e) => { if (!selectMode && (e.key === 'Enter' || e.key === ' ') && onOpenDetail) { e.preventDefault(); onOpenDetail(s.id); } }}
+>
                     <div className="flex items-start gap-3">
                       {selectMode && (
-                        <button type="button" onClick={() => toggleSelect(s.id)} aria-label={checked ? 'Batalkan pilih' : 'Pilih sesi'} className={cn('mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border', checked ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-panel2 text-transparent')}>
+                        <button type="button" onClick={(e) => { e.stopPropagation(); toggleSelect(s.id); }} aria-label={checked ? 'Batalkan pilih' : 'Pilih sesi'} className={cn('mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border', checked ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-panel2 text-transparent')}>
                           <CheckIcon size={14} />
                         </button>
                       )}
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           {isEditing ? (
-                            <input value={editName} onChange={(e) => setEditName(e.target.value)} onBlur={() => void saveRename(s.id)} onKeyDown={(e) => { if (e.key === 'Enter') void saveRename(s.id); }} maxLength={40}
+                            <input value={editName} onChange={(e) => setEditName(e.target.value)} onBlur={() => void saveRename(s.id)} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); void saveRename(s.id); } }} onClick={(e) => e.stopPropagation()} maxLength={40}
                               className="h-9 w-full max-w-[220px] rounded-lg border border-line bg-panel2 px-2 text-sm font-bold text-ink outline-none focus:border-accent" autoFocus />
                           ) : (
                             <p className="truncate text-sm font-bold text-ink">{s.customName || s.config.label}</p>
@@ -223,10 +229,10 @@ export default function HistoryPage({ snapshot, onBack, onDrill, onRenameSession
                       </div>
                       {!selectMode && (
                         <div className="flex shrink-0 items-center gap-1">
-                          <button type="button" onClick={() => startRename(s)} className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-panel2 hover:text-ink" aria-label="Ubah nama">
+                          <button type="button" onClick={(e) => { e.stopPropagation(); startRename(s); }} className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-panel2 hover:text-ink" aria-label="Ubah nama">
                             <PencilIcon size={16} />
                           </button>
-                          <button type="button" onClick={() => setConfirmDeleteId(isConfirmDelete ? null : s.id)} className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-bad/10 hover:text-bad" aria-label="Hapus sesi">
+                          <button type="button" onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(isConfirmDelete ? null : s.id); }} className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-bad/10 hover:text-bad" aria-label="Hapus sesi">
                             <TrashIcon size={16} />
                           </button>
                         </div>
@@ -250,7 +256,7 @@ export default function HistoryPage({ snapshot, onBack, onDrill, onRenameSession
       </div>
 
       {selectMode && selectedIds.size > 0 && (
-        <div className="fixed inset-x-0 bottom-[76px] z-20 px-4">
+        <div className="fixed inset-x-0 z-20 px-4" style={{ bottom: 'calc(76px + env(safe-area-inset-bottom))' }}>
           <div className="mx-auto max-w-lg">
             <button type="button" onClick={() => void doDeleteMany()} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-bad px-4 text-sm font-bold text-white shadow-lg">
               <TrashIcon size={16} /> Hapus {selectedIds.size} Sesi Terpilih

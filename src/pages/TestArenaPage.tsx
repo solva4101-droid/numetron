@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import type { AppSettings, AttemptDraft, GeneratedQuestion, SessionConfig, SessionRun } from '../types';
-import { formatQuestion, generateDrillQuestions, generateQuestion, generateSession } from '../engine/questionGenerator';
+import { formatQuestion, generateDrillQuestions, generateSession, extendTimeBuffer } from '../engine/questionGenerator';
 import { needsMinusButton } from '../engine/config';
 import { formatClock } from '../lib/format';
 import { cn } from '../lib/cn';
@@ -11,6 +11,7 @@ import { CountdownOverlay } from '../components/CountdownOverlay';
 import { PauseOverlay, type PauseReason } from '../components/PauseOverlay';
 import { ClockIcon, FlameIcon, LockIcon, PauseIcon, XIcon } from '../components/icons';
 import { playCorrect, playFanfare, playTap, playTick, playWrong } from '../lib/sound';
+import { errorHaptic } from '../lib/native';
 import { DEFAULT_ARENA_LAYOUT } from '../types';
 
 type Phase = 'countdown' | 'running' | 'paused' | 'finished';
@@ -125,16 +126,7 @@ export default function TestArenaPage({ config, appSettings, onFinish, onExit }:
       if (!isTimeMode) return;
       const q = questionsRef.current;
       if (nextIndex < q.length - 5) return;
-      const extra: GeneratedQuestion[] = [];
-      const recent = new Set(q.slice(-30).map((x) => x.signature));
-      let guard = 0;
-      while (extra.length < EXTEND_BATCH && guard < EXTEND_BATCH * 20) {
-        guard++;
-        const cand = generateQuestion(config);
-        if (recent.has(cand.signature)) continue;
-        recent.add(cand.signature);
-        extra.push(cand);
-      }
+      const extra = extendTimeBuffer(config, q, EXTEND_BATCH);
       if (extra.length > 0) {
         const merged = [...q, ...extra];
         questionsRef.current = merged;
@@ -209,6 +201,7 @@ export default function TestArenaPage({ config, appSettings, onFinish, onExit }:
       comboRef.current = 0;
       setCombo(0);
       playWrong();
+      void errorHaptic();
     }
 
     if (config.feedbackMode === 'instant') {

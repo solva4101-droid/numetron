@@ -35,7 +35,8 @@ describe('session management', () => {
   it('menyimpan dan reset profil tata letak arena', async () => {
     const db = makeDb();
     const before = await getSettings(db);
-    expect(before.arenaLayouts[1].submitPosition).toBe('bottom');
+    expect(before.arenaLayouts[1].submitPosition).toBe('top');
+    expect(before.arenaLayouts[1].keypadSize).toBe('xl');
 
     const next = await saveSettings({
       arenaLayoutSlot: 2,

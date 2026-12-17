@@ -161,7 +161,7 @@ export default function SettingsPage({ onBack, onDataChanged }: SettingsPageProp
   };
 
   return (
-    <div className="min-h-dvh bg-app px-4 pt-5 pb-28">
+    <div className="min-h-dvh bg-app px-4 pt-5 pb-28 safe-top">
       <div className="mx-auto max-w-lg">
         <header className="mb-5 flex items-center gap-2">
           <button type="button" onClick={onBack} className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-panel text-muted hover:text-ink" aria-label="Kembali">
@@ -253,7 +253,7 @@ export default function SettingsPage({ onBack, onDataChanged }: SettingsPageProp
           <p className="field-label">Suara dan Getaran</p>
           <div className="mt-2 divide-y divide-line/70">
             <Toggle checked={settings?.soundEnabled ?? true} onChange={(v) => void handleSound(v)} label="Efek Suara" description="Bunyi saat tombol ditekan dan saat jawaban dinilai." />
-            <Toggle checked={settings?.hapticsEnabled ?? true} onChange={(v) => void handleHaptics(v)} label="Getaran Tombol" description="Getaran ringan saat menekan tombol angka." />
+            <Toggle checked={settings?.hapticsEnabled ?? true} onChange={(v) => void handleHaptics(v)} label="Getar Saat Salah" description="Ponsel bergetar sebentar saat jawabanmu salah." />
           </div>
         </section>
 

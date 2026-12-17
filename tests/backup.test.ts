@@ -283,8 +283,8 @@ describe('backup: sanitasi isi file', () => {
       autoUpdateCheck: false,
       arenaLayoutSlot: 1,
       arenaLayouts: {
-        1: { submitPosition: 'bottom', keypadSize: 'big' },
-        2: { submitPosition: 'bottom', keypadSize: 'big' },
+        1: { submitPosition: 'top', keypadSize: 'xl' },
+        2: { submitPosition: 'top', keypadSize: 'xl' },
       },
       lastUpdateCheckAt: 123,
     });

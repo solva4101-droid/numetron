@@ -186,8 +186,8 @@ export interface AppSettings {
 }
 
 export const DEFAULT_ARENA_LAYOUT: ArenaLayoutProfile = {
-  submitPosition: 'bottom',
-  keypadSize: 'big',
+  submitPosition: 'top',
+  keypadSize: 'xl',
 };
 
 /** Ringkasan personal best per configHash. */

@@ -1,5 +1,4 @@
 import { cn } from '../lib/cn';
-import { tapHaptic } from '../lib/native';
 import { BackspaceIcon } from './icons';
 import type { ArenaKeypadSize, ArenaSubmitPosition } from '../types';
 
@@ -33,7 +32,6 @@ export function Numpad({
   onSubmit,
 }: NumpadProps) {
   const tap = (action: () => void) => () => {
-    void tapHaptic('light');
     action();
   };
 
@@ -50,7 +48,7 @@ export function Numpad({
   );
 
   const submitClass = cn(
-    'flex items-center justify-center rounded-2xl bg-accent text-lg font-extrabold tracking-[0.08em] text-accent-ink transition select-none active:scale-[0.98] active:bg-accent-strong disabled:opacity-40',
+    'flex items-center justify-center rounded-2xl bg-accent px-3 text-base font-extrabold tracking-[0.06em] text-accent-ink transition select-none active:scale-[0.98] active:bg-accent-strong disabled:opacity-40 sm:text-lg',
     keySize,
     allowNegative ? 'col-span-2' : 'col-span-3',
   );
@@ -121,7 +119,8 @@ export function Numpad({
           aria-label="Ubah tanda negatif"
           className={cn(
             keyClass,
-            'col-span-1 text-3xl font-bold',
+            submitPosition === 'top' ? 'col-span-3' : 'col-span-1',
+            'text-3xl font-bold',
             negativeActive && 'border-accent bg-accent-soft text-accent-strong',
           )}
         >

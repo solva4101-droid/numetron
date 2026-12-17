@@ -79,6 +79,7 @@ export async function getNativeAppInfo(): Promise<NativeAppInfo | null> {
 /** Mengambil teks dari URL; di native lewat HttpURLConnection (tanpa CORS), di web lewat fetch. */
 export async function fetchManifestText(url: string = UPDATE_FEED_URL): Promise<string> {
   if (!url) throw new Error('Alamat pembaruan belum dikonfigurasi.');
+  if (!/^https:\/\//i.test(url)) throw new Error('Alamat pembaruan harus memakai HTTPS.');
   if (isNative()) {
     const res = await AppUpdate.fetchText({ url });
     return res.body;

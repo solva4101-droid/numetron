@@ -99,7 +99,7 @@ export default function ResultPage({ analysis, pb, snapshot, onRetry, onHome, on
   };
 
   return (
-    <div className="min-h-dvh bg-app pb-10 text-ink">
+    <div className="min-h-dvh bg-app safe-bottom pb-10 text-ink safe-top">
       <div className="mx-auto w-full max-w-2xl px-4 pt-3 sm:px-6">
         <header className="safe-top flex items-center justify-between gap-2">
           <button type="button" onClick={onHome} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-panel px-3 text-sm font-semibold text-ink transition active:scale-95 hover:bg-panel2">

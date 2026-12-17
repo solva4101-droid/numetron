@@ -33,9 +33,10 @@ import SetupPage from './pages/SetupPage';
 import TestArenaPage from './pages/TestArenaPage';
 import ResultPage from './pages/ResultPage';
 import HistoryPage from './pages/HistoryPage';
+import HistoryDetailPage from './pages/HistoryDetailPage';
 import SettingsPage from './pages/SettingsPage';
 
-type Screen = 'home' | 'setup' | 'arena' | 'result' | 'history' | 'settings';
+type Screen = 'home' | 'setup' | 'arena' | 'result' | 'history' | 'historyDetail' | 'settings';
 
 interface ResultState {
   analysis: SessionAnalysis;
@@ -172,6 +173,7 @@ function AppRouter() {
   const [snapshot, setSnapshot] = useState<HistorySnapshot>(EMPTY_SNAPSHOT);
   const [ready, setReady] = useState(false);
   const [appSettings, setAppSettings] = useState<import('./types').AppSettings | null>(null);
+  const [detailSessionId, setDetailSessionId] = useState<string | null>(null);
 
   const { dialogOpen, closeDialog } = useUpdater();
 
@@ -297,19 +299,39 @@ function AppRouter() {
     [result],
   );
 
-  /** "Latih Pola Terlemah" dari Dashboard Historis: pilih konfigurasi sumber dari riwayat. */
+  /** "Latih Pola Terlemah" dari Dashboard/Beranda: pilih konfigurasi sumber dari riwayat. */
   const handleGlobalDrill = useCallback(
     (focusTags: string[]) => {
-      if (focusTags.length === 0) return;
-      const source = resolveDrillSource(focusTags, snapshot.sessions);
-      if (!source) return;
-      const drillConfig = createDrillConfig(source, focusTags, tagStatsRef.current, {
+      const ranked = tagStatsRef.current.slice().sort((a, b) => b.weaknessScore - a.weaknessScore);
+      const requested = focusTags.length > 0 ? focusTags : ranked.slice(0, 2).map((s) => s.tag);
+      const tags = requested.length > 0 ? requested : ['op:mul'];
+
+      let source = resolveDrillSource(tags, snapshot.sessions);
+      if (!source) {
+        source =
+          snapshot.sessions.slice().sort((a, b) => b.timestamp - a.timestamp).find((s) => !s.config.isWeaknessDrill)?.config
+          ?? FALLBACK_CONFIGS.find((c) => tags.some((t) => tagSupportedByConfig(t, c)))
+          ?? FALLBACK_CONFIGS[0];
+      }
+
+      let drillConfig = createDrillConfig(source, tags, tagStatsRef.current, {
         accuracy: 0,
         medianThinkingMs: 0,
         sampleSize: 0,
       });
-      if (!drillConfig) return;
-      setConfig(drillConfig);
+
+      // Fallback bertahap: coba tag satu per satu.
+      if (!drillConfig) {
+        for (const tag of tags) {
+          const src = resolveDrillSource([tag], snapshot.sessions) ?? FALLBACK_CONFIGS.find((c) => tagSupportedByConfig(tag, c)) ?? source;
+          drillConfig = createDrillConfig(src, [tag], tagStatsRef.current, { accuracy: 0, medianThinkingMs: 0, sampleSize: 0 });
+          if (drillConfig) break;
+        }
+      }
+
+      // Fallback terakhir: mulai latihan dari konfigurasi sumber/preset.
+      const finalConfig = drillConfig ?? makeConfig({ ...source, isWeaknessDrill: true, targetTags: tags.slice(0, 1), presetId: undefined, label: source.label || 'Latihan Fokus' });
+      setConfig(finalConfig);
       setResult(null);
       setArenaKey((k) => k + 1);
       setScreen('arena');
@@ -318,6 +340,7 @@ function AppRouter() {
   );
 
   const handleOpenHistory = useCallback(() => setScreen('history'), []);
+  const handleOpenHistoryDetail = useCallback((id: string) => { setDetailSessionId(id); setScreen('historyDetail'); }, []);
   const handleBackHome = useCallback(() => setScreen('home'), []);
 
   const handleDataChanged = useCallback(async () => {
@@ -372,6 +395,8 @@ function AppRouter() {
         void CapacitorApp.exitApp().catch(() => {});
       } else if (screen === 'result') {
         handleHome();
+      } else if (screen === 'historyDetail') {
+        setScreen('history');
       } else {
         setScreen('home');
       }
@@ -402,6 +427,8 @@ function AppRouter() {
 
   if (screen === 'arena' && config) {
     return (
+      <>
+      <div className="status-bar-shield fixed inset-x-0 top-0 z-40 bg-app" style={{ height: 'max(env(safe-area-inset-top, 0px), 28px)' }} aria-hidden="true" />
       <TestArenaPage
         key={arenaKey}
         config={config}
@@ -409,11 +436,14 @@ function AppRouter() {
         onFinish={handleFinish}
         onExit={handleExit}
       />
+      </>
     );
   }
 
   if (screen === 'result' && result) {
     return (
+      <>
+      <div className="status-bar-shield fixed inset-x-0 top-0 z-40 bg-app" style={{ height: 'max(env(safe-area-inset-top, 0px), 28px)' }} aria-hidden="true" />
       <ResultPage
         analysis={result.analysis}
         pb={result.pb}
@@ -422,23 +452,35 @@ function AppRouter() {
         onDrill={handleDrill}
         onHistory={handleOpenHistory}
       />
+      </>
     );
   }
 
   if (screen === 'setup') {
     return (
+      <>
+      <div className="status-bar-shield fixed inset-x-0 top-0 z-40 bg-app" style={{ height: 'max(env(safe-area-inset-top, 0px), 28px)' }} aria-hidden="true" />
       <SetupPage
         initialConfig={config}
         onStart={handleStart}
         onBack={handleBackHome}
       />
+      </>
     );
   }
 
-  const activeTab: NavTab = screen === 'history' ? 'history' : screen === 'settings' ? 'settings' : 'home';
+  const activeTab: NavTab = screen === 'history' || screen === 'historyDetail' ? 'history' : screen === 'settings' ? 'settings' : 'home';
+  const detailSession = detailSessionId ? snapshot.sessions.find((s) => s.id === detailSessionId) ?? null : null;
   return (
     <>
-      {screen === 'history' ? (
+      <div className="status-bar-shield fixed inset-x-0 top-0 z-40 bg-app" style={{ height: 'max(env(safe-area-inset-top, 0px), 28px)' }} aria-hidden="true" />
+      {screen === 'historyDetail' && detailSession ? (
+        <HistoryDetailPage
+          session={detailSession}
+          onBack={() => setScreen('history')}
+          onStartDrill={handleStart}
+        />
+      ) : screen === 'history' ? (
         <HistoryPage
           snapshot={snapshot}
           onBack={handleBackHome}
@@ -446,6 +488,7 @@ function AppRouter() {
           onRenameSession={handleRenameSession}
           onDeleteSession={handleDeleteSession}
           onDeleteSessions={handleDeleteSessions}
+          onOpenDetail={handleOpenHistoryDetail}
         />
       ) : screen === 'settings' ? (
         <SettingsPage onBack={handleBackHome} onDataChanged={handleDataChanged} />
@@ -455,6 +498,7 @@ function AppRouter() {
           onStart={handleStart}
           onEditPreset={(cfg) => { setConfig(cfg); setScreen('setup'); }}
           onOpenCustom={() => { setConfig(null); setScreen('setup'); }}
+          onDrill={handleGlobalDrill}
         />
       )}
       <BottomNav active={activeTab} onChange={(tab) => setScreen(tab === 'home' ? 'home' : tab)} />

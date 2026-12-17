@@ -38,3 +38,14 @@ export async function tapHaptic(style: 'light' | 'medium' = 'light'): Promise<vo
     /* abaikan */
   }
 }
+
+
+/** Getaran notifikasi saat jawaban salah (hanya jika diizinkan). */
+export async function errorHaptic(): Promise<void> {
+  if (!hapticsAllowed || !Capacitor.isNativePlatform()) return;
+  try {
+    await Haptics.impact({ style: ImpactStyle.Medium });
+  } catch {
+    /* abaikan */
+  }
+}

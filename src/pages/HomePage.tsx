@@ -4,6 +4,7 @@ import { PRESETS, buildPresetConfig, makeConfig, configDetail } from '../engine/
 import { computeStreakSummary } from '../engine/streak';
 import { selectFocusTags } from '../engine/weaknessAnalyzer';
 import { formatPercent, formatSeconds } from '../lib/format';
+import { describeTag } from '../lib/tags';
 import { cn } from '../lib/cn';
 import { FlameIcon, PlayIcon, SlidersIcon, TargetIcon } from '../components/icons';
 
@@ -30,7 +31,7 @@ function sampleForPreset(id: string): string {
     case 'add-2digit':
       return '46 + 38 = ?';
     case 'square-1-20':
-      return '14^2 = ?';
+      return '14² = ?';
     default:
       return '7 × 8 = ?';
   }
@@ -65,23 +66,25 @@ export default function HomePage({
 
   const focusTags = useMemo(() => selectFocusTags(snapshot.tagStats, 2), [snapshot.tagStats]);
   const weakest = snapshot.tagStats.slice().sort((a, b) => b.weaknessScore - a.weaknessScore)[0];
+  const fallbackTag = useMemo(() => {
+    if (weakest) return weakest.tag;
+    const last = snapshot.sessions.slice().sort((a, b) => b.timestamp - a.timestamp)[0];
+    const t = last?.config?.targetTags?.[0];
+    if (t) return t;
+    // derive from last config operations
+    const op = last?.config?.operations?.[0];
+    return op ? `op:${op}` : 'op:mul';
+  }, [weakest, snapshot.sessions]);
+  const weakLabel = weakest ? describeTag(weakest.tag) : describeTag(fallbackTag);
 
   const handleQuickDrill = () => {
-    if (focusTags.length === 0) {
-      if (!weakest) return;
-      const base = buildPresetConfig(PRESETS.find((p) => p.id === 'mul-basic') ?? PRESETS[0]);
-      onStart(
-        makeConfig({
-          ...base,
-          label: 'Latih Cepat',
-          presetId: undefined,
-          isWeaknessDrill: true,
-          targetTags: [weakest.tag],
-        }),
-      );
+    const tags = focusTags.length > 0 ? focusTags : [fallbackTag];
+    if (onDrill) {
+      onDrill(tags);
       return;
     }
-    if (onDrill) onDrill(focusTags);
+    const base = buildPresetConfig(PRESETS.find((p) => p.id === 'mul-basic') ?? PRESETS[0]);
+    onStart(makeConfig({ ...base, label: 'Latih Cepat', presetId: undefined, isWeaknessDrill: true, targetTags: tags }));
   };
 
   const handleStart = () => {
@@ -94,10 +97,10 @@ export default function HomePage({
   };
 
   return (
-    <main className="min-h-dvh bg-app px-4 pt-5 pb-40">
+    <main className="min-h-dvh bg-app px-4 pt-5 pb-40 safe-top">
       <div className="mx-auto max-w-lg">
         <header className="mb-5 flex items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <p className="text-[11px] font-bold tracking-[0.18em] text-muted uppercase">Numetron</p>
             <h1
               className="mt-1 text-[30px] font-bold tracking-tight text-ink"
@@ -107,29 +110,29 @@ export default function HomePage({
             </h1>
             <p className="mt-1 text-sm text-muted">Pilih mode, tekan Mulai, dan kejar rekor barumu.</p>
           </div>
-          <div className="rounded-2xl bg-streak/15 px-3 py-2 text-right">
-            <div className="flex items-center gap-1 text-streak">
+          <div className="shrink-0 rounded-2xl bg-streak/15 px-3 py-2 text-right">
+            <div className="flex items-center justify-end gap-1 text-streak whitespace-nowrap">
               <FlameIcon size={16} />
-              <span className="tnum text-sm font-bold">{streak.currentStreak}</span>
+              <span className="tnum text-sm font-bold">{streak.currentStreak} hari</span>
             </div>
-            <p className="text-[10px] font-semibold text-muted">hari beruntun</p>
+            <p className="text-[10px] font-semibold text-muted whitespace-nowrap">beruntun</p>
           </div>
         </header>
 
         <section className="card p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
               <p className="field-label">Minggu Ini</p>
               <p className="mt-1 text-sm font-semibold text-ink">{streak.totalActiveDays} hari aktif total</p>
             </div>
-            <div className="grid grid-cols-7 gap-1.5">
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
               {DAY_LABELS.map((d, i) => {
                 const active = streak.week[i];
                 return (
                   <div key={d} className="flex flex-col items-center gap-1">
                     <div
                       className={cn(
-                        'grid h-8 w-8 place-items-center rounded-full text-[10px] font-bold',
+                        'grid h-7 w-7 place-items-center rounded-full text-[10px] font-bold sm:h-8 sm:w-8',
                         active ? 'bg-streak/20 text-streak' : 'bg-panel2 text-muted',
                       )}
                     >
@@ -175,7 +178,7 @@ export default function HomePage({
               </div>
               <div>
                 <p className="text-sm font-bold text-ink">Latih lagi bagian yang sulit</p>
-                <p className="text-xs text-muted">Mulai sesi cepat untuk memperkuat titik lemahmu.</p>
+                <p className="text-xs text-muted">{weakLabel ? `Fokus: ${weakLabel}` : 'Mulai sesi cepat untuk memperkuat titik lemahmu.'}</p>
               </div>
             </div>
             <span className="text-accent">
@@ -200,7 +203,7 @@ export default function HomePage({
                   type="button"
                   onClick={() => setSelected(preset.id)}
                   className={cn(
-                    'card flex flex-col p-4 text-left transition',
+                    'card flex min-w-0 flex-col p-4 text-left transition',
                     isSelected ? 'border-accent ring-2 ring-accent/20' : 'hover:border-accent/40',
                   )}
                 >
@@ -234,8 +237,8 @@ export default function HomePage({
                     </span>
                   </div>
                   <p className="mt-3 text-sm font-bold text-ink">{preset.name}</p>
-                  <p className="tnum mt-1 text-lg font-bold text-ink/90">{sample}</p>
-                  <p className="mt-1 text-[11px] text-muted">{configDetail(cfg)}</p>
+                  <p className="tnum mt-1 whitespace-nowrap text-[15px] font-bold tracking-tight text-ink/90 sm:text-lg">{sample}</p>
+                  <p className="mt-1 text-[11px] leading-snug text-muted [overflow-wrap:anywhere]">{configDetail(cfg)}</p>
                   <div className="mt-3 flex items-center justify-between">
                     <span className="chip chip-active">{badge}</span>
                     <span className="text-sm font-bold text-accent">{isSelected ? 'Dipilih' : 'Pilih'}</span>
@@ -247,7 +250,7 @@ export default function HomePage({
               type="button"
               onClick={() => setSelected('custom')}
               className={cn(
-                'card flex min-h-[168px] flex-col items-start justify-between p-4 text-left transition',
+                'card flex min-h-[168px] min-w-0 flex-col items-start justify-between p-4 text-left transition',
                 selected === 'custom' ? 'border-accent ring-2 ring-accent/20' : 'hover:border-accent/40',
               )}
             >
@@ -266,7 +269,7 @@ export default function HomePage({
         </section>
       </div>
 
-      <div className="fixed inset-x-0 bottom-[76px] z-20 px-4">
+      <div className="fixed inset-x-0 z-20 px-4" style={{ bottom: 'calc(76px + env(safe-area-inset-bottom))' }}>
         <div className="mx-auto max-w-lg">
           <button type="button" onClick={handleStart} className="btn-primary w-full py-4 text-base">
             <PlayIcon size={20} /> Mulai

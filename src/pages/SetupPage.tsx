@@ -158,7 +158,7 @@ export default function SetupPage({ initialConfig, onStart, onBack }: SetupPageP
 
   return (
     <div className="min-h-dvh bg-app text-ink">
-      <div className="mx-auto w-full max-w-2xl px-4 pb-28 pt-3 sm:px-6">
+      <div className="mx-auto w-full max-w-2xl px-4 pb-28 pt-3 sm:px-6 safe-top">
         <header className="safe-top flex items-center gap-3">
           {onBack && (
             <button type="button" onClick={onBack} className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-panel text-muted hover:text-ink" aria-label="Kembali">
@@ -395,7 +395,7 @@ export default function SetupPage({ initialConfig, onStart, onBack }: SetupPageP
         </section>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-app via-app/95 to-transparent px-4 pb-4 pt-3">
+      <div className="fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-app via-app/95 to-transparent px-4 pb-4 pt-3 safe-bottom">
         <div className="mx-auto max-w-2xl">
           <button type="button" onClick={() => onStart(config)} className="btn-primary h-14 w-full text-base shadow-lg">
             <PlayIcon size={18} />

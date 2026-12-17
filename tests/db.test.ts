@@ -164,8 +164,8 @@ describe('repo: manualRollup, settings, clearAllData', () => {
       autoUpdateCheck: true,
       arenaLayoutSlot: 1,
       arenaLayouts: {
-        1: { submitPosition: 'bottom', keypadSize: 'big' },
-        2: { submitPosition: 'top', keypadSize: 'normal' },
+        1: { submitPosition: 'top', keypadSize: 'xl' },
+        2: { submitPosition: 'top', keypadSize: 'xl' },
       },
     });
     const saved = await saveSettings({ hapticsEnabled: false, theme: 'dark' }, db);

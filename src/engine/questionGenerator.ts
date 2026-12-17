@@ -1152,3 +1152,27 @@ export function generateDrillQuestions(
   }
   return mixed;
 }
+
+
+/** Perpanjang antrean soal mode waktu. Menghindari duplikat beruntun bila memungkinkan. */
+export function extendTimeBuffer(
+  config: SessionConfig,
+  existing: GeneratedQuestion[],
+  count: number,
+  random: () => number = Math.random,
+): GeneratedQuestion[] {
+  const extra: GeneratedQuestion[] = [];
+  const recent = new Set(existing.slice(-30).map((x) => x.signature));
+  let guard = 0;
+  const maxGuard = Math.max(20, count * 20);
+  while (extra.length < count && guard < maxGuard) {
+    guard++;
+    const cand = generateQuestion(config, random);
+    const lastSig = extra.length > 0 ? extra[extra.length - 1].signature : existing[existing.length - 1]?.signature;
+    if (cand.signature === lastSig && guard < count * 10) continue;
+    if (recent.has(cand.signature) && guard < count * 10) continue;
+    recent.add(cand.signature);
+    extra.push(cand);
+  }
+  return extra;
+}

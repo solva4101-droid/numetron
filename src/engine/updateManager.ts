@@ -114,7 +114,7 @@ export function normalizeChangelog(changelog: string): string[] {
 export function resolveApkUrl(feedUrl: string): string {
   try {
     const resolved = new URL('latest.apk', feedUrl);
-    if (resolved.protocol !== 'https:' && resolved.protocol !== 'http:') return '';
+    if (resolved.protocol !== 'https:') return '';
     return resolved.toString();
   } catch {
     return '';

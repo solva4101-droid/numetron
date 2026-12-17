@@ -10,7 +10,7 @@ import type {
   WeaknessTagStats,
 } from '../types';
 import { makeSessionId, buildSessionRecord } from '../engine/statsCalculator';
-import { mergeStatLists } from '../engine/weaknessAnalyzer';
+import { analyzeSession, mergeStatLists } from '../engine/weaknessAnalyzer';
 import { mergeMulCells } from '../engine/mulMatrix';
 import { DEFAULT_SETTINGS, buildBackup, parseBackup } from './backup';
 import { DETAILED_SESSION_LIMIT, getDb, type NumetronDatabase } from './db';
@@ -339,19 +339,28 @@ async function rebuildDerivedData(db: NumetronDatabase): Promise<HistorySnapshot
   const sessions = await getAllSessions(db);
   // Rebuild personal bests from all remaining sessions (summary is enough).
   const bests = recomputePersonalBests(sessions);
+  const bestSessionIds = new Set(bests.map((b) => b.sessionId).filter(Boolean));
   await db.personalBests.clear();
   if (bests.length > 0) await db.personalBests.bulkPut(bests);
+
+  // Sinkronkan flag isPersonalBest pada record sesi agar konsisten setelah hapus.
+  const sessionUpdates: SessionRecord[] = [];
+  for (const s of sessions) {
+    const shouldBePb = bestSessionIds.has(s.id);
+    if (Boolean(s.isPersonalBest) !== shouldBePb) {
+      sessionUpdates.push({ ...s, isPersonalBest: shouldBePb });
+    }
+  }
+  if (sessionUpdates.length > 0) await db.sessions.bulkPut(sessionUpdates);
 
   // Rebuild tag stats and mul cells from detailed sessions only.
   const detailed = sessions.filter((s) => !s.isRolledUp && Array.isArray(s.attempts) && s.attempts.length > 0);
   detailed.sort((a, b) => a.timestamp - b.timestamp);
   let tagStats: WeaknessTagStats[] = [];
   let mulCells: import('../types').MulCellStats[] = [];
-  const { analyzeSession } = await import('../engine/weaknessAnalyzer');
-  const { mergeMulCells } = await import('../engine/mulMatrix');
   for (const s of detailed) {
     const run = { config: s.config, attempts: s.attempts.map((a) => ({ ...a })), totalTimeMs: s.totalTimeMs, startedAt: s.timestamp, finishedAt: s.timestamp };
-    const analysis = analyzeSession(run as any, tagStats, s.timestamp);
+    const analysis = analyzeSession(run as SessionRun, tagStats, s.timestamp);
     tagStats = mergeStatLists(tagStats, analysis.updatedTagStats);
     mulCells = mergeMulCells(mulCells, analysis.attempts, s.timestamp);
   }

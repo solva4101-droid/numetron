@@ -94,31 +94,31 @@ async function fetchTextViaWeb(url: string): Promise<string> {
   return res.text();
 }
 
-/** Mengambil teks dari URL; di native coba plugin dulu lalu fallback fetch() WebView. */
-export async function fetchManifestText(url: string = UPDATE_FEED_URL): Promise<string> {
-  if (!url) throw new Error('Alamat pembaruan belum dikonfigurasi.');
+async function fetchTextBestEffort(url: string): Promise<string> {
   if (!/^https:\/\//i.test(url)) throw new Error('Alamat pembaruan harus memakai HTTPS.');
-
   if (isNative()) {
     try {
       const res = await AppUpdate.fetchText({ url });
       return res.body;
-    } catch (nativeErr) {
+    } catch {
       // Fallback ke fetch() WebView (Chromium) untuk kasus koneksi native bermasalah.
-      try {
-        return await fetchTextViaWeb(url);
-      } catch {
-        throw nativeErr;
-      }
+      return await fetchTextViaWeb(url);
     }
   }
-
   return fetchTextViaWeb(url);
+}
+
+/** Mengambil teks dari URL; di native coba plugin dulu lalu fallback fetch() WebView. */
+export async function fetchManifestText(url: string = UPDATE_FEED_URL): Promise<string> {
+  if (!url) throw new Error('Alamat pembaruan belum dikonfigurasi.');
+  if (!/^https:\/\//i.test(url)) throw new Error('Alamat pembaruan harus memakai HTTPS.');
+  return fetchTextBestEffort(url);
 }
 
 async function fetchManifestFromGitHubApi(feedUrl: string): Promise<UpdateManifest | null> {
   const apiUrl = githubLatestReleaseApiUrl(feedUrl);
   if (!apiUrl) return null;
+  // API GitHub mendukung CORS; fetch web cukup.
   const text = await fetchTextViaWeb(apiUrl);
   let data: unknown;
   try {
@@ -133,7 +133,8 @@ async function fetchManifestFromGitHubApi(feedUrl: string): Promise<UpdateManife
   } catch (err) {
     const e = err as Error & { jsonAssetUrl?: string; apkAssetUrl?: string };
     if (e?.message === 'MANIFEST_JSON_ASSET_ONLY' && e.jsonAssetUrl) {
-      const manifestText = await fetchTextViaWeb(e.jsonAssetUrl);
+      // URL aset rilis bisa diblokir CORS di WebView; pakai jalur terbaik (native lalu web).
+      const manifestText = await fetchTextBestEffort(e.jsonAssetUrl);
       const manifest = parseUpdateManifest(manifestText);
       directApkUrlCache = e.apkAssetUrl || null;
       return manifest;

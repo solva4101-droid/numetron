@@ -276,10 +276,10 @@ describe('repo: exportBackup & importBackup', () => {
 
   it('file tidak valid ditolak tanpa menghapus data yang sudah ada', async () => {
     await db.sessions.bulkPut([syntheticRecord(1, { id: 's_keep' })]);
-    await expect(importBackup('{rusak', db)).rejects.toThrow('bukan JSON yang valid');
+    await expect(importBackup('{rusak', db)).rejects.toThrow('File cadangan tidak bisa dibaca.');
     await expect(
       importBackup({ app: 'lain', schemaVersion: 1, sessions: [], tagStats: [] }, db),
-    ).rejects.toThrow('bukan backup Numetron');
+    ).rejects.toThrow('bukan cadangan Numetron');
     await expect(
       importBackup({ app: 'numetron', schemaVersion: 99, sessions: [], tagStats: [] }, db),
     ).rejects.toThrow('lebih baru');

@@ -97,16 +97,35 @@ export function pickTextFile(
   return new Promise((resolve, reject) => {
     const input = document.createElement('input');
     input.type = 'file';
-    // Di Android beberapa file manager menandai .json sebagai octet-stream → izinkan semua.
+    // Di Android beberapa file manager menandai .json sebagai octet-stream, jadi izinkan semua.
     input.accept = isNative() ? '*/*' : accept;
     input.style.display = 'none';
 
     let settled = false;
+    const cleanup = () => {
+      window.removeEventListener('focus', onFocus);
+      input.remove();
+    };
     const finish = (value: { name: string; text: string } | null) => {
       if (settled) return;
       settled = true;
-      input.remove();
+      cleanup();
       resolve(value);
+    };
+    const fail = (err: unknown) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(err instanceof Error ? err : new Error('Gagal membaca file.'));
+    };
+
+    // Fallback untuk WebView yang tidak memicu event cancel/change saat dialog ditutup.
+    const onFocus = () => {
+      window.setTimeout(() => {
+        if (settled) return;
+        const file = input.files?.[0];
+        if (!file) finish(null);
+      }, 700);
     };
 
     input.addEventListener('change', () => {
@@ -115,17 +134,10 @@ export function pickTextFile(
         finish(null);
         return;
       }
-      file
-        .text()
-        .then((text) => finish({ name: file.name, text }))
-        .catch((err) => {
-          if (settled) return;
-          settled = true;
-          input.remove();
-          reject(err instanceof Error ? err : new Error('Gagal membaca file.'));
-        });
+      file.text().then((text) => finish({ name: file.name, text })).catch(fail);
     });
     input.addEventListener('cancel', () => finish(null));
+    window.addEventListener('focus', onFocus);
 
     document.body.appendChild(input);
     input.click();

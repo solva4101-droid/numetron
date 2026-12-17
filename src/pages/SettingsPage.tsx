@@ -19,6 +19,18 @@ interface SettingsPageProps {
 }
 
 type Notice = { tone: 'ok' | 'error' | 'info'; text: string };
+function friendlyStorageError(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  const msg = raw.toLowerCase();
+  if (/permission|izin|denied/.test(msg)) return 'Izin penyimpanan tidak diberikan.';
+  if (/no space|storage|disk full|quota|penyimpanan penuh/.test(msg)) return 'Penyimpanan perangkat penuh.';
+  if (/cancel/.test(msg)) return 'Aksi dibatalkan.';
+  if (/network|fetch|timeout/.test(msg)) return 'Koneksi bermasalah. Coba lagi.';
+  // Pesan dari parseBackup sudah ramah pengguna.
+  if (raw && !/exception|stack|fileprovider|capacitor|plugin|undefined|null|http\s*\d+/i.test(raw)) return raw;
+  return fallback;
+}
+
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string; Icon: typeof SunIcon }> = [
   { value: 'system', label: 'Ikuti Perangkat', Icon: MonitorIcon },
@@ -116,7 +128,7 @@ export default function SettingsPage({ onBack, onDataChanged }: SettingsPageProp
       if (saved === 'cancelled') setNotice({ tone: 'info', text: 'Simpan cadangan dibatalkan.' });
       else setNotice({ tone: 'ok', text: 'Cadangan berhasil disimpan. Simpan file ini di tempat aman.' });
     } catch (err) {
-      setNotice({ tone: 'error', text: err instanceof Error ? err.message : 'Gagal menyimpan cadangan.' });
+      setNotice({ tone: 'error', text: friendlyStorageError(err, 'Gagal menyimpan cadangan.') });
     } finally { setBusy(null); }
   };
 
@@ -127,7 +139,7 @@ export default function SettingsPage({ onBack, onDataChanged }: SettingsPageProp
       if (!file) return;
       setPendingImport({ backup: parseBackup(file.text), fileName: file.name });
     } catch (err) {
-      setNotice({ tone: 'error', text: err instanceof Error ? err.message : 'File cadangan tidak bisa dibaca.' });
+      setNotice({ tone: 'error', text: friendlyStorageError(err, 'File cadangan tidak bisa dibaca.') });
     }
   };
 
@@ -143,7 +155,7 @@ export default function SettingsPage({ onBack, onDataChanged }: SettingsPageProp
       await refresh();
       setNotice({ tone: 'ok', text: `Data dari "${fileName}" berhasil dipulihkan.` });
     } catch (err) {
-      setNotice({ tone: 'error', text: err instanceof Error ? err.message : 'Gagal memulihkan data.' });
+      setNotice({ tone: 'error', text: friendlyStorageError(err, 'Gagal memulihkan data.') });
     } finally { setBusy(null); }
   };
 

@@ -116,7 +116,7 @@ jobs:
           EOF
             echo "Keystore rilis dari GitHub Secrets berhasil disiapkan."
           else
-            echo "::warning::Secret ANDROID_KEYSTORE_BASE64 belum diisi — release APK akan memakai debug signing (self-update tidak bisa menimpa build lain)."
+            echo "::warning::Secret ANDROID_KEYSTORE_BASE64 belum diisi - release APK akan memakai debug signing (self-update tidak bisa menimpa build lain)."
           fi
 
       - name: Build release APK

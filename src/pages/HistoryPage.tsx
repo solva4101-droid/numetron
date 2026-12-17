@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HistorySnapshot, SessionRecord } from '../types';
 import { computeGlobalSummary, groupSessionsByConfig, topWeakTags } from '../engine/historyAnalytics';
 import { selectFocusTags } from '../engine/weaknessAnalyzer';
@@ -52,11 +52,20 @@ export default function HistoryPage({ snapshot, onBack, onDrill, onRenameSession
   const [metric, setMetric] = useState<TrendMetric>('speed');
   const activeGroup = groups.find((g) => g.configHash === selectedHash) ?? groups[0] ?? null;
 
+
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
+  const renameCancelledRef = useRef(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Bersihkan pilihan saat pindah grup agar aksi hapus tidak membingungkan.
+    setSelectedIds(new Set());
+    setConfirmDeleteId(null);
+    setEditingId(null);
+  }, [activeGroup?.configHash]);
 
   const sessions = activeGroup?.sessions ?? [];
 
@@ -69,17 +78,29 @@ export default function HistoryPage({ snapshot, onBack, onDrill, onRenameSession
   };
 
   const startRename = (s: SessionRecord) => {
+    renameCancelledRef.current = false;
     setEditingId(s.id);
     setEditName(s.customName || s.config.label);
   };
 
   const saveRename = async (id: string) => {
+    if (renameCancelledRef.current) {
+      renameCancelledRef.current = false;
+      setEditingId(null);
+      return;
+    }
     setEditingId(null);
     if (onRenameSession) await onRenameSession(id, editName);
   };
 
   const doDeleteOne = async (id: string) => {
     setConfirmDeleteId(null);
+    setEditingId((cur) => (cur === id ? null : cur));
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
     if (onDeleteSession) await onDeleteSession(id);
   };
 
@@ -89,6 +110,8 @@ export default function HistoryPage({ snapshot, onBack, onDrill, onRenameSession
     if (!confirm(`Hapus ${ids.length} sesi terpilih?`)) return;
     if (onDeleteSessions) await onDeleteSessions(ids);
     setSelectedIds(new Set());
+    setConfirmDeleteId(null);
+    setEditingId(null);
     setSelectMode(false);
   };
 
@@ -179,14 +202,14 @@ export default function HistoryPage({ snapshot, onBack, onDrill, onRenameSession
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-ink">{selectMode ? `${selectedIds.size} Sesi Dipilih` : 'Riwayat Latihan'}</h2>
             <div className="flex items-center gap-2">
-              {selectMode ? (
+              {sessions.length > 0 && (selectMode ? (
                 <>
                   <button type="button" onClick={() => setSelectedIds(new Set(sessions.map((s) => s.id)))} className="text-sm font-semibold text-accent">Pilih Semua</button>
                   <button type="button" onClick={() => { setSelectMode(false); setSelectedIds(new Set()); }} className="text-sm font-semibold text-muted">Batal</button>
                 </>
               ) : (
                 <button type="button" onClick={() => setSelectMode(true)} className="text-sm font-semibold text-accent">Pilih</button>
-              )}
+              ))}
             </div>
           </div>
 
@@ -214,8 +237,20 @@ export default function HistoryPage({ snapshot, onBack, onDrill, onRenameSession
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           {isEditing ? (
-                            <input value={editName} onChange={(e) => setEditName(e.target.value)} onBlur={() => void saveRename(s.id)} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); void saveRename(s.id); } }} onClick={(e) => e.stopPropagation()} maxLength={40}
-                              className="h-9 w-full max-w-[220px] rounded-lg border border-line bg-panel2 px-2 text-sm font-bold text-ink outline-none focus:border-accent" autoFocus />
+                            <input
+                              value={editName}
+                              onChange={(e) => { renameCancelledRef.current = false; setEditName(e.target.value); }}
+                              onBlur={() => void saveRename(s.id)}
+                              onKeyDown={(e) => {
+                                e.stopPropagation();
+                                if (e.key === 'Enter') { e.preventDefault(); void saveRename(s.id); }
+                                if (e.key === 'Escape') { e.preventDefault(); renameCancelledRef.current = true; setEditingId(null); }
+                              }}
+                              onClick={(e) => e.stopPropagation()}
+                              maxLength={40}
+                              className="h-9 w-full max-w-[220px] rounded-lg border border-line bg-panel2 px-2 text-sm font-bold text-ink outline-none focus:border-accent"
+                              autoFocus
+                            />
                           ) : (
                             <p className="truncate text-sm font-bold text-ink">{s.customName || s.config.label}</p>
                           )}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HistorySnapshot, PersonalBestCheck, SessionAnalysis } from '../types';
 import { configDetail } from '../engine/config';
 import { formatQuestion } from '../engine/questionGenerator';
@@ -11,6 +11,7 @@ interface ResultPageProps {
   analysis: SessionAnalysis;
   pb: PersonalBestCheck;
   snapshot?: HistorySnapshot;
+  sessionId?: string;
   onRetry: () => void;
   onHome: () => void;
   onDrill?: (focusTags: string[]) => void;
@@ -56,17 +57,19 @@ function Confetti() {
   );
 }
 
-export default function ResultPage({ analysis, pb, snapshot, onRetry, onHome, onDrill, onHistory, onRenameSession }: ResultPageProps) {
+export default function ResultPage({ analysis, pb, snapshot, sessionId: sessionIdProp, onRetry, onHome, onDrill, onHistory, onRenameSession }: ResultPageProps) {
   useEffect(() => { window.scrollTo(0, 0); }, []);
   const { run, metrics, attempts, weakTags, focusTags } = analysis;
   const cfg = run.config;
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(cfg.label);
+  const renameCancelledRef = useRef(false);
 
   const sessionId = useMemo(() => {
+    if (sessionIdProp) return sessionIdProp;
     const s = snapshot?.sessions.find((x) => x.configHash === cfg.configHash && x.timestamp === run.finishedAt);
     return s?.id;
-  }, [snapshot, cfg.configHash, run.finishedAt]);
+  }, [sessionIdProp, snapshot, cfg.configHash, run.finishedAt]);
 
   const currentRecord = snapshot?.sessions.find((s) => s.id === sessionId);
   useEffect(() => {
@@ -96,6 +99,11 @@ export default function ResultPage({ analysis, pb, snapshot, onRetry, onHome, on
   const title = currentRecord?.customName || name || cfg.label;
 
   const saveName = async () => {
+    if (renameCancelledRef.current) {
+      renameCancelledRef.current = false;
+      setEditing(false);
+      return;
+    }
     setEditing(false);
     if (sessionId && onRenameSession) await onRenameSession(sessionId, name);
   };
@@ -126,13 +134,24 @@ export default function ResultPage({ analysis, pb, snapshot, onRetry, onHome, on
               <p className="field-label">Sesi Selesai</p>
               <div className="mt-1 flex items-center justify-center gap-2 sm:justify-start">
                 {editing ? (
-                  <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => void saveName()} onKeyDown={(e) => { if (e.key === 'Enter') void saveName(); }} maxLength={40}
-                    className="h-10 w-full max-w-xs rounded-xl border border-line bg-panel2 px-3 text-lg font-bold text-ink outline-none focus:border-accent" autoFocus />
+                  <input
+                    value={name}
+                    onChange={(e) => { renameCancelledRef.current = false; setName(e.target.value); }}
+                    onBlur={() => void saveName()}
+                    onKeyDown={(e) => {
+                      e.stopPropagation();
+                      if (e.key === 'Enter') { e.preventDefault(); void saveName(); }
+                      if (e.key === 'Escape') { e.preventDefault(); renameCancelledRef.current = true; setEditing(false); }
+                    }}
+                    maxLength={40}
+                    className="h-10 w-full max-w-xs rounded-xl border border-line bg-panel2 px-3 text-lg font-bold text-ink outline-none focus:border-accent"
+                    autoFocus
+                  />
                 ) : (
                   <>
                     <h1 className="truncate text-2xl font-extrabold tracking-tight text-ink">{title}</h1>
                     {sessionId && onRenameSession && (
-                      <button type="button" onClick={() => setEditing(true)} className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-panel2 hover:text-ink" aria-label="Ubah nama sesi">
+                      <button type="button" onClick={() => { renameCancelledRef.current = false; setEditing(true); }} className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-panel2 hover:text-ink" aria-label="Ubah nama sesi">
                         <PencilIcon size={16} />
                       </button>
                     )}

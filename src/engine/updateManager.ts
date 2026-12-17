@@ -200,13 +200,20 @@ function pickAsset(assets: unknown, name: string): { url: string; size: number; 
 
 function parseVersionCodeFromTag(tag: unknown): number | null {
   if (typeof tag !== 'string') return null;
+  // Dukungan pola build metadata: v1.0.0+10008
+  const plus = tag.match(/\+(\d+)\s*$/);
+  if (plus) {
+    const n = Number(plus[1]);
+    if (Number.isSafeInteger(n) && n > 0) return n;
+  }
   const m = tag.match(/(\d+)/g);
   if (!m || m.length === 0) return null;
-  // Common patterns: v1.0.0+10008 or 10008
-  const last = m[m.length - 1];
-  const n = Number(last);
-  if (Number.isSafeInteger(n) && n > 0) return n;
-  return null;
+  // Pilih angka yang paling masuk akal sebagai versionCode (>= 100), kalau ada.
+  const candidates = m.map((x) => Number(x)).filter((n) => Number.isSafeInteger(n) && n > 0);
+  const preferred = [...candidates].reverse().find((n) => n >= 100);
+  if (preferred) return preferred;
+  const last = candidates[candidates.length - 1];
+  return last ?? null;
 }
 
 function parseVersionNameFromTag(tag: unknown): string {

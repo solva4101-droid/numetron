@@ -107,7 +107,7 @@ describe('backup: buildBackup & parseBackup (roundtrip)', () => {
 describe('backup: parseBackup menolak input tidak valid dengan pesan jelas', () => {
   it('JSON rusak / kosong / bukan objek', () => {
     expect(() => parseBackup('')).toThrow('kosong');
-    expect(() => parseBackup('{bukan json')).toThrow('bukan JSON yang valid');
+    expect(() => parseBackup('{bukan json')).toThrow('File cadangan tidak bisa dibaca.');
     expect(() => parseBackup('[]')).toThrow('tidak dikenali');
     expect(() => parseBackup('"teks"')).toThrow('tidak dikenali');
     expect(() => parseBackup(null)).toThrow('tidak dikenali');
@@ -115,19 +115,19 @@ describe('backup: parseBackup menolak input tidak valid dengan pesan jelas', () 
 
   it('bukan backup Numetron, versi tidak dikenal, atau struktur wajib hilang', () => {
     expect(() => parseBackup({ app: 'aplikasi-lain', schemaVersion: 1, sessions: [], tagStats: [] })).toThrow(
-      'bukan backup Numetron',
+      'bukan cadangan Numetron',
     );
     expect(() => parseBackup({ app: 'numetron', schemaVersion: 99, sessions: [], tagStats: [] })).toThrow(
-      'versi Numetron yang lebih baru',
+      'versi aplikasi yang lebih baru',
     );
     expect(() => parseBackup({ app: 'numetron', schemaVersion: 0, sessions: [], tagStats: [] })).toThrow(
-      'Versi file backup tidak dikenali',
+      'Versi file cadangan tidak dikenali',
     );
     expect(() => parseBackup({ app: 'numetron', schemaVersion: 1, tagStats: [] })).toThrow(
       'tidak memuat daftar sesi',
     );
     expect(() => parseBackup({ app: 'numetron', schemaVersion: 1, sessions: [] })).toThrow(
-      'tidak memuat profil kelemahan',
+      'tidak memuat data yang dibutuhkan',
     );
   });
 });

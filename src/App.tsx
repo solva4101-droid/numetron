@@ -41,6 +41,7 @@ type Screen = 'home' | 'setup' | 'arena' | 'result' | 'history' | 'historyDetail
 interface ResultState {
   analysis: SessionAnalysis;
   pb: PersonalBestCheck;
+  sessionId: string;
 }
 
 const EMPTY_SNAPSHOT: HistorySnapshot = {
@@ -238,7 +239,7 @@ function AppRouter() {
     );
     if (pb.isPersonalBest) bestsRef.current[run.config.configHash] = pb.best;
 
-    setResult({ analysis, pb });
+    setResult({ analysis, pb, sessionId });
     setScreen('result');
 
     // Simpan ke IndexedDB (record + tagStats + PB + heatmap + auto-rollup).
@@ -446,6 +447,7 @@ function AppRouter() {
         analysis={result.analysis}
         pb={result.pb}
         snapshot={snapshot}
+        sessionId={result.sessionId}
         onRetry={handleRetry}
         onHome={handleHome}
         onDrill={handleDrill}

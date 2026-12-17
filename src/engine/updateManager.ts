@@ -131,3 +131,157 @@ export function resolveApkUrl(feedUrl: string): string {
     return '';
   }
 }
+
+
+export interface GitHubReleaseAsset {
+  name?: unknown;
+  browser_download_url?: unknown;
+  size?: unknown;
+  digest?: unknown;
+}
+
+export interface GitHubReleaseLike {
+  tag_name?: unknown;
+  name?: unknown;
+  body?: unknown;
+  published_at?: unknown;
+  updated_at?: unknown;
+  assets?: unknown;
+}
+
+export interface ManifestWithSource {
+  manifest: UpdateManifest;
+  directApkUrl?: string;
+}
+
+export function parseGitHubRepoFromFeedUrl(feedUrl: string): { owner: string; repo: string } | null {
+  try {
+    const u = new URL(feedUrl);
+    if (u.protocol !== 'https:' || u.hostname.toLowerCase() !== 'github.com') return null;
+    const parts = u.pathname.split('/').filter(Boolean);
+    // /owner/repo/releases/latest/download/latest.json
+    if (parts.length >= 2) {
+      const owner = parts[0];
+      const repo = parts[1];
+      if (owner && repo) return { owner, repo };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function githubLatestReleaseApiUrl(feedUrl: string): string | null {
+  const repo = parseGitHubRepoFromFeedUrl(feedUrl);
+  if (!repo) return null;
+  return `https://api.github.com/repos/${repo.owner}/${repo.repo}/releases/latest`;
+}
+
+export function githubLatestReleasePageUrl(feedUrl: string): string | null {
+  const repo = parseGitHubRepoFromFeedUrl(feedUrl);
+  if (!repo) return null;
+  return `https://github.com/${repo.owner}/${repo.repo}/releases/latest`;
+}
+
+function pickAsset(assets: unknown, name: string): { url: string; size: number; digest: string } | null {
+  if (!Array.isArray(assets)) return null;
+  for (const item of assets) {
+    if (!isObject(item)) continue;
+    const n = typeof item.name === 'string' ? item.name.toLowerCase() : '';
+    if (n !== name.toLowerCase()) continue;
+    const url = typeof item.browser_download_url === 'string' ? item.browser_download_url : '';
+    const size = typeof item.size === 'number' && Number.isFinite(item.size) ? item.size : 0;
+    const digestRaw = typeof item.digest === 'string' ? item.digest.trim().toLowerCase() : '';
+    const digest = digestRaw.startsWith('sha256:') ? digestRaw.slice('sha256:'.length) : '';
+    if (url && /^https:\/\//i.test(url)) return { url, size, digest };
+  }
+  return null;
+}
+
+function parseVersionCodeFromTag(tag: unknown): number | null {
+  if (typeof tag !== 'string') return null;
+  const m = tag.match(/(\d+)/g);
+  if (!m || m.length === 0) return null;
+  // Common patterns: v1.0.0+10008 or 10008
+  const last = m[m.length - 1];
+  const n = Number(last);
+  if (Number.isSafeInteger(n) && n > 0) return n;
+  return null;
+}
+
+function parseVersionNameFromTag(tag: unknown): string {
+  if (typeof tag !== 'string') return '';
+  return tag.trim().replace(/^v/i, '').slice(0, 60);
+}
+
+/** Parse GitHub Releases API response into UpdateManifest when possible. */
+export function parseManifestFromGitHubRelease(input: unknown): ManifestWithSource {
+  const data = isObject(input) ? (input as GitHubReleaseLike) : null;
+  if (!data) throw new Error('Respons pembaruan tidak dikenali.');
+
+  const assets = data.assets;
+  const apkAsset = pickAsset(assets, 'latest.apk');
+  const jsonAsset = pickAsset(assets, 'latest.json');
+
+  // If there is no usable metadata, fail clearly.
+  const tagName = parseVersionNameFromTag(data.tag_name ?? data.name);
+  const versionCode = parseVersionCodeFromTag(data.tag_name) ?? parseVersionCodeFromTag(data.name);
+  const changelog = typeof data.body === 'string' ? data.body.slice(0, 4000) : '';
+  const updatedAt = typeof data.published_at === 'string' ? data.published_at : (typeof data.updated_at === 'string' ? data.updated_at : '');
+
+  // Prefer APK asset digest if present.
+  if (apkAsset && apkAsset.digest && SHA256_RE.test(apkAsset.digest) && versionCode && tagName) {
+    const manifest = parseUpdateManifest({
+      version_code: versionCode,
+      version_name: tagName,
+      sha256: apkAsset.digest,
+      apk_size_bytes: apkAsset.size > 0 ? apkAsset.size : 1,
+      changelog,
+      updated_at: updatedAt,
+    });
+    return { manifest, directApkUrl: apkAsset.url };
+  }
+
+  // Fallback: no digest in API. Return json asset URL info via special error so caller can fetch latest.json.
+  if (jsonAsset) {
+    throw Object.assign(new Error('MANIFEST_JSON_ASSET_ONLY'), { jsonAssetUrl: jsonAsset.url, apkAssetUrl: apkAsset?.url ?? '' });
+  }
+
+  throw new Error('Metadata pembaruan tidak lengkap.');
+}
+
+
+export function friendlyUpdateError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  const msg = raw.replace(/^Error:\s*/i, '').trim();
+  const lower = msg.toLowerCase();
+
+  if (!msg) return 'Tidak dapat terhubung ke layanan pembaruan. Periksa koneksi internet lalu coba lagi.';
+
+  // Jaringan / timeout / DNS / offline
+  if (/failed to fetch|network|load failed|timed?\s*out|timeout|unknownhost|unable to resolve|econn|enotfound|socket|ssl|certificate|offline|unreachable|connection|aborted|reset|eof/.test(lower)) {
+    return 'Tidak dapat terhubung ke layanan pembaruan. Periksa koneksi internet lalu coba lagi.';
+  }
+
+  // Batas layanan / server sibuk / HTTP 429/5xx
+  if (/http\s*429|too many requests|rate limit|server sibuk|http\s*5\d\d|service unavailable|temporar/.test(lower)) {
+    return 'Layanan pembaruan sedang sibuk. Coba lagi sebentar lagi.';
+  }
+
+  // Izin / pemasangan
+  if (/izin|permission|install|pasang|packageinstaller|activitynotfound/.test(lower)) {
+    return 'Gagal membuka pemasangan di perangkat.';
+  }
+
+  // Metadata / verifikasi / penyimpanan / ukuran / checksum
+  if (/sha|checksum|metadata|json|ukuran|size|storage|cache|ruang|terlalu besar|digest|signature|corrupt|rusak|valid/.test(lower)) {
+    return 'Pembaruan gagal diproses. Coba unduh ulang.';
+  }
+
+  // 404 / not found dari server pembaruan
+  if (/http\s*404|not found|tidak ditemukan/.test(lower)) {
+    return 'Pembaruan belum tersedia saat ini. Coba lagi nanti.';
+  }
+
+  return 'Pembaruan gagal diproses. Coba lagi sebentar lagi.';
+}

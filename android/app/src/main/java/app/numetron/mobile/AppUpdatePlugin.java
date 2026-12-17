@@ -46,8 +46,8 @@ import java.util.concurrent.Executors;
 public class AppUpdatePlugin extends Plugin {
 
     private static final String UPDATES_DIR = "updates";
-    private static final int CONNECT_TIMEOUT_MS = 10_000;
-    private static final int READ_TIMEOUT_MS = 20_000;
+    private static final int CONNECT_TIMEOUT_MS = 20_000;
+    private static final int READ_TIMEOUT_MS = 45_000;
     private static final int MAX_REDIRECTS = 5;
     private static final int MAX_METADATA_BYTES = 1_048_576; // 1 MB
     private static final long MAX_APK_BYTES = 30L * 1024L * 1024L; // batas aman > target 20 MB
@@ -92,29 +92,46 @@ public class AppUpdatePlugin extends Plugin {
             call.reject("Alamat pembaruan kosong.", "INVALID_URL");
             return;
         }
+        final String targetUrl = url.trim();
         EXECUTOR.execute(() -> {
-            HttpURLConnection conn = null;
-            try {
-                conn = openFollowingRedirects(url.trim());
-                if (conn == null) {
-                    call.reject("Alamat pembaruan tidak valid.", "INVALID_URL");
+            Exception lastError = null;
+            for (int attempt = 0; attempt < 2; attempt++) {
+                HttpURLConnection conn = null;
+                try {
+                    conn = openFollowingRedirects(targetUrl);
+                    if (conn == null) {
+                        call.reject("Alamat pembaruan tidak valid.", "INVALID_URL");
+                        return;
+                    }
+                    int status = conn.getResponseCode();
+                    if (status != 200) {
+                        call.reject("Server membalas HTTP " + status + ".", "HTTP_" + status);
+                        return;
+                    }
+                    String body = readStreamLimited(conn.getInputStream(), MAX_METADATA_BYTES);
+                    JSObject result = new JSObject();
+                    result.put("body", body);
+                    result.put("status", status);
+                    call.resolve(result);
                     return;
-                }
-                int status = conn.getResponseCode();
-                if (status != 200) {
-                    call.reject("Server membalas HTTP " + status + ".", "HTTP_" + status);
+                } catch (IOException e) {
+                    lastError = e;
+                    if (attempt == 0) {
+                        try {
+                            Thread.sleep(350);
+                        } catch (InterruptedException ignored) {
+                            Thread.currentThread().interrupt();
+                        }
+                    }
+                } catch (Exception e) {
+                    call.reject("Gagal menghubungi server pembaruan: " + safeMessage(e), "NETWORK_ERROR", e);
                     return;
+                } finally {
+                    if (conn != null) conn.disconnect();
                 }
-                String body = readStreamLimited(conn.getInputStream(), MAX_METADATA_BYTES);
-                JSObject result = new JSObject();
-                result.put("body", body);
-                result.put("status", status);
-                call.resolve(result);
-            } catch (Exception e) {
-                call.reject("Gagal menghubungi server pembaruan: " + safeMessage(e), "NETWORK_ERROR", e);
-            } finally {
-                if (conn != null) conn.disconnect();
             }
+            Exception e = lastError != null ? lastError : new IOException("Koneksi gagal");
+            call.reject("Gagal menghubungi server pembaruan: " + safeMessage(e), "NETWORK_ERROR", e);
         });
     }
 
@@ -384,7 +401,7 @@ public class AppUpdatePlugin extends Plugin {
                         String versionPart = name.substring("numetron-".length(), name.length() - ".apk".length());
                         try {
                             long fileVersionCode = Long.parseLong(versionPart);
-                            // Sudah terpasang (atau lebih lama) → tidak perlu disimpan lagi.
+                            // Sudah terpasang (atau lebih lama) tidak perlu disimpan lagi.
                             stale = fileVersionCode <= currentVersionCode;
                         } catch (NumberFormatException ignored) {
                             stale = true;
@@ -424,7 +441,10 @@ public class AppUpdatePlugin extends Plugin {
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
             conn.setReadTimeout(READ_TIMEOUT_MS);
             conn.setRequestProperty("User-Agent", "Numetron-Android");
-            conn.setRequestProperty("Cache-Control", "no-cache");
+            conn.setRequestProperty("Connection", "close");
+            if (redirect == 0) {
+                conn.setRequestProperty("Cache-Control", "no-cache");
+            }
             int status = conn.getResponseCode();
             if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
                 String location = conn.getHeaderField("Location");

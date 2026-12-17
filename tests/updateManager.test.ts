@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   UPDATE_CHECK_COOLDOWN_MS,
   canAutoCheck,
+  friendlyUpdateError,
+  githubLatestReleaseApiUrl,
   isNewerVersion,
   normalizeChangelog,
+  parseGitHubRepoFromFeedUrl,
+  parseManifestFromGitHubRelease,
   parseUpdateManifest,
   resolveApkUrl,
 } from '../src/engine/updateManager';
@@ -169,5 +173,73 @@ describe('resolveApkUrl', () => {
     expect(resolveApkUrl('')).toBe('');
     expect(resolveApkUrl('bukan url')).toBe('');
     expect(resolveApkUrl('ftp://example.com/latest.json')).toBe('');
+  });
+});
+
+
+describe('friendlyUpdateError', () => {
+  it('memetakan error jaringan dengan pesan koneksi ramah', () => {
+    expect(friendlyUpdateError(new Error('Failed to fetch'))).toBe('Tidak dapat terhubung ke layanan pembaruan. Periksa koneksi internet lalu coba lagi.');
+    expect(friendlyUpdateError(new Error('UnknownHostException'))).toBe('Tidak dapat terhubung ke layanan pembaruan. Periksa koneksi internet lalu coba lagi.');
+    expect(friendlyUpdateError(new Error('timeout'))).toBe('Tidak dapat terhubung ke layanan pembaruan. Periksa koneksi internet lalu coba lagi.');
+  });
+
+  it('memetakan error server sibuk', () => {
+    expect(friendlyUpdateError(new Error('HTTP 503'))).toBe('Layanan pembaruan sedang sibuk. Coba lagi sebentar lagi.');
+    expect(friendlyUpdateError(new Error('HTTP 429 Too Many Requests'))).toBe('Layanan pembaruan sedang sibuk. Coba lagi sebentar lagi.');
+  });
+
+  it('memetakan error verifikasi/metadata', () => {
+    expect(friendlyUpdateError(new Error('Checksum SHA-256 tidak cocok'))).toBe('Pembaruan gagal diproses. Coba unduh ulang.');
+    expect(friendlyUpdateError(new Error('Metadata update bukan JSON yang valid.'))).toBe('Pembaruan gagal diproses. Coba unduh ulang.');
+  });
+
+  it('memetakan error pemasangan/izin', () => {
+    expect(friendlyUpdateError(new Error('Gagal membuka installer'))).toBe('Gagal membuka pemasangan di perangkat.');
+  });
+});
+
+describe('parseManifestFromGitHubRelease', () => {
+  it('membuat manifest dari aset release API dengan digest sha256', () => {
+    const result = parseManifestFromGitHubRelease({
+      tag_name: 'v1.0.1+10009',
+      body: '- Perbaikan tampilan',
+      published_at: '2026-12-17T00:00:00Z',
+      assets: [
+        { name: 'latest.apk', browser_download_url: 'https://github.com/o/r/releases/download/v1/latest.apk', size: 12345, digest: 'sha256:' + 'b'.repeat(64) },
+        { name: 'latest.json', browser_download_url: 'https://github.com/o/r/releases/download/v1/latest.json', size: 200, digest: '' },
+      ],
+    });
+    expect(result.manifest.version_code).toBe(10009);
+    expect(result.manifest.version_name).toBe('1.0.1+10009');
+    expect(result.manifest.sha256).toBe('b'.repeat(64));
+    expect(result.directApkUrl).toContain('latest.apk');
+  });
+
+  it('melempar sinyal aset json saat digest apk tidak tersedia', () => {
+    expect(() => parseManifestFromGitHubRelease({
+      tag_name: 'v1.0.1',
+      body: '',
+      assets: [
+        { name: 'latest.json', browser_download_url: 'https://github.com/o/r/releases/download/v1/latest.json', size: 200 },
+        { name: 'latest.apk', browser_download_url: 'https://github.com/o/r/releases/download/v1/latest.apk', size: 12345 },
+      ],
+    })).toThrow('MANIFEST_JSON_ASSET_ONLY');
+  });
+});
+
+describe('githubLatestReleaseApiUrl', () => {
+  it('membentuk URL API dari feed GitHub', () => {
+    expect(githubLatestReleaseApiUrl('https://github.com/solva4101-droid/numetron/releases/latest/download/latest.json')).toBe('https://api.github.com/repos/solva4101-droid/numetron/releases/latest');
+  });
+
+  it('mengembalikan null untuk feed non-GitHub', () => {
+    expect(githubLatestReleaseApiUrl('https://example.com/latest.json')).toBeNull();
+  });
+});
+
+describe('parseGitHubRepoFromFeedUrl', () => {
+  it('membaca owner/repo dari URL feed GitHub', () => {
+    expect(parseGitHubRepoFromFeedUrl('https://github.com/solva4101-droid/numetron/releases/latest/download/latest.json')).toEqual({ owner: 'solva4101-droid', repo: 'numetron' });
   });
 });

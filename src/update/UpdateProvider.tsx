@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   canAutoCheck,
+  friendlyUpdateError,
   isNewerVersion,
   UPDATE_CHECK_COOLDOWN_MS,
   UPDATE_DISMISSED_KEY,
@@ -44,19 +45,7 @@ function writeStoredNumber(key: string, value: number): void {
   }
 }
 
-function friendlyError(err: unknown): string {
-  const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
-  const msg = raw.replace(/^Error:\s*/i, '').trim();
-  if (!msg) return 'Periksa koneksi internet lalu coba lagi.';
-  if (/failed to fetch|network|fetch failed|load failed|timed? ?out|unknownhost|unable to resolve|http\s*\d+|econn|enotfound|socket|ssl|certificate|offline/i.test(msg)) {
-    return 'Periksa koneksi internet lalu coba lagi.';
-  }
-  // Sembunyikan pesan teknis mentah dari pengguna awam.
-  if (/sha|checksum|storage|permission_screen|installer|metadata|json|redirect|cache|apk/i.test(msg)) {
-    return 'Pembaruan tidak bisa diselesaikan. Coba lagi sebentar lagi.';
-  }
-  return 'Periksa koneksi internet lalu coba lagi.';
-}
+
 
 export function UpdateProvider({ children }: { children: ReactNode }) {
   const [info, setInfo] = useState<NativeAppInfo | null>(null);
@@ -98,7 +87,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       if (manual) {
         setManifest(null);
         setPhase('error');
-        setError(friendlyError(err));
+        setError(friendlyUpdateError(err));
       }
     } finally {
       busyRef.current = false;
@@ -214,7 +203,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       const install = await installUpdateApk(manifest);
       setPhase(install.needsPermission ? 'needs_permission' : 'installer_opened');
     } catch (err) {
-      setError(friendlyError(err));
+      setError(friendlyUpdateError(err));
       setPhase('error');
     } finally {
       unsubscribe();

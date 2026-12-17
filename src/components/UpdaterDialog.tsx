@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { formatBytes } from '../lib/format';
 import { normalizeChangelog } from '../engine/updateManager';
 import { APP_VERSION } from '../lib/appInfo';
+import { getReleasePageUrl } from '../lib/updater';
 import { useUpdater } from '../update/updateContext';
 import { CheckIcon, DownloadIcon, InfoIcon, RefreshIcon, XIcon } from './icons';
 
@@ -57,6 +58,7 @@ export default function UpdaterDialog() {
   const currentVersion = info?.versionName || APP_VERSION;
   const latestVersion = manifest?.version_name;
   const title = friendlyPhaseTitle(phase, Boolean(manifest));
+  const releasePageUrl = getReleasePageUrl();
 
   return (
     <div
@@ -64,7 +66,6 @@ export default function UpdaterDialog() {
       role="dialog"
       aria-modal="true"
       aria-labelledby="update-dialog-title"
-
     >
       <div
         className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"
@@ -95,7 +96,7 @@ export default function UpdaterDialog() {
             </h2>
             <p className="mt-0.5 text-xs text-muted">
               {manifest && latestVersion && latestVersion !== currentVersion
-                ? `Versi ${latestVersion}${manifest.apk_size_bytes ? ` • ${formatBytes(manifest.apk_size_bytes)}` : ''}`
+                ? `Versi ${latestVersion}${manifest.apk_size_bytes ? ` (${formatBytes(manifest.apk_size_bytes)})` : ''}`
                 : `Versi ${currentVersion}`}
             </p>
           </div>
@@ -184,57 +185,66 @@ export default function UpdaterDialog() {
           </div>
         )}
 
-        <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row">
+        <div className="mt-4 flex flex-col gap-2">
           {checking && (
-            <button type="button" onClick={closeDialog} className="btn-secondary flex-1">Tutup</button>
+            <button type="button" onClick={closeDialog} className="btn-secondary w-full">Tutup</button>
           )}
 
           {phase === 'up_to_date' && (
-            <>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
               <button type="button" onClick={closeDialog} className="btn-secondary flex-1">Tutup</button>
               <button type="button" onClick={() => void checkNow()} className="btn-primary flex-1">
                 <RefreshIcon size={16} />
                 Cek Lagi
               </button>
-            </>
+            </div>
           )}
 
           {phase === 'available' && (
-            <>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
               <button type="button" onClick={closeDialog} className="btn-secondary flex-1">Nanti</button>
               <button type="button" onClick={() => void startUpdate()} className="btn-primary flex-1">
                 <DownloadIcon size={17} />
                 Perbarui Sekarang
               </button>
-            </>
+            </div>
           )}
 
           {phase === 'needs_permission' && (
-            <>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
               <button type="button" onClick={closeDialog} className="btn-secondary flex-1">Nanti</button>
               <button type="button" onClick={() => void startUpdate()} className="btn-primary flex-1">Pasang</button>
-            </>
+            </div>
           )}
 
           {phase === 'installer_opened' && (
-            <>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
               <button type="button" onClick={closeDialog} className="btn-secondary flex-1">Tutup</button>
               <button type="button" onClick={() => void startUpdate()} className="btn-primary flex-1">Pasang Lagi</button>
-            </>
+            </div>
           )}
 
           {phase === 'error' && (
             <>
-              <button type="button" onClick={closeDialog} className="btn-secondary flex-1">Tutup</button>
-              <button type="button" onClick={() => void (manifest ? startUpdate() : checkNow())} className="btn-primary flex-1">
-                <RefreshIcon size={16} />
-                Coba Lagi
+              <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                <button type="button" onClick={closeDialog} className="btn-secondary flex-1">Tutup</button>
+                <button type="button" onClick={() => void (manifest ? startUpdate() : checkNow())} className="btn-primary flex-1">
+                  <RefreshIcon size={16} />
+                  Coba Lagi
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => window.open(releasePageUrl, '_blank', 'noopener,noreferrer')}
+                className="btn-secondary w-full"
+              >
+                Unduh Lewat Browser
               </button>
             </>
           )}
 
           {phase === 'idle' && (
-            <button type="button" onClick={closeDialog} className="btn-secondary flex-1">Tutup</button>
+            <button type="button" onClick={closeDialog} className="btn-secondary w-full">Tutup</button>
           )}
         </div>
       </div>

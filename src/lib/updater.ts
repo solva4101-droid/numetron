@@ -1,11 +1,14 @@
-import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+﻿import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import {
+  githubLatestReleaseApiUrl,
+  githubLatestReleasePageUrl,
   isNewerVersion,
+  parseManifestFromGitHubRelease,
   parseUpdateManifest,
   resolveApkUrl,
   type UpdateManifest,
 } from '../engine/updateManager';
-import { UPDATE_FEED_URL } from './updateConfig';
+import { UPDATE_FEED_URL, UPDATE_RELEASE_PAGE_URL } from './updateConfig';
 
 export interface NativeAppInfo {
   versionCode: number;
@@ -55,8 +58,10 @@ interface AppUpdatePlugin {
   ): Promise<PluginListenerHandle>;
 }
 
-/** Plugin native lokal `AppUpdatePlugin.java` (hanya tersedia di APK Android). */
+/** Plugin native lokal AppUpdatePlugin.java (hanya tersedia di APK Android). */
 const AppUpdate = registerPlugin<AppUpdatePlugin>('AppUpdate');
+
+let directApkUrlCache: string | null = null;
 
 export function isNative(): boolean {
   try {
@@ -64,6 +69,10 @@ export function isNative(): boolean {
   } catch {
     return false;
   }
+}
+
+export function getReleasePageUrl(feedUrl: string = UPDATE_FEED_URL): string {
+  return githubLatestReleasePageUrl(feedUrl) ?? UPDATE_RELEASE_PAGE_URL;
 }
 
 export async function getNativeAppInfo(): Promise<NativeAppInfo | null> {
@@ -76,22 +85,76 @@ export async function getNativeAppInfo(): Promise<NativeAppInfo | null> {
   }
 }
 
-/** Mengambil teks dari URL; di native lewat HttpURLConnection (tanpa CORS), di web lewat fetch. */
-export async function fetchManifestText(url: string = UPDATE_FEED_URL): Promise<string> {
-  if (!url) throw new Error('Alamat pembaruan belum dikonfigurasi.');
-  if (!/^https:\/\//i.test(url)) throw new Error('Alamat pembaruan harus memakai HTTPS.');
-  if (isNative()) {
-    const res = await AppUpdate.fetchText({ url });
-    return res.body;
-  }
-  const res = await fetch(url, { cache: 'no-store', headers: { Accept: 'application/json' } });
+async function fetchTextViaWeb(url: string): Promise<string> {
+  const res = await fetch(url, {
+    cache: 'no-store',
+    headers: { Accept: 'application/json, text/plain;q=0.9, */*;q=0.8' },
+  });
   if (!res.ok) throw new Error(`Server membalas HTTP ${res.status}.`);
   return res.text();
 }
 
+/** Mengambil teks dari URL; di native coba plugin dulu lalu fallback fetch() WebView. */
+export async function fetchManifestText(url: string = UPDATE_FEED_URL): Promise<string> {
+  if (!url) throw new Error('Alamat pembaruan belum dikonfigurasi.');
+  if (!/^https:\/\//i.test(url)) throw new Error('Alamat pembaruan harus memakai HTTPS.');
+
+  if (isNative()) {
+    try {
+      const res = await AppUpdate.fetchText({ url });
+      return res.body;
+    } catch (nativeErr) {
+      // Fallback ke fetch() WebView (Chromium) untuk kasus koneksi native bermasalah.
+      try {
+        return await fetchTextViaWeb(url);
+      } catch {
+        throw nativeErr;
+      }
+    }
+  }
+
+  return fetchTextViaWeb(url);
+}
+
+async function fetchManifestFromGitHubApi(feedUrl: string): Promise<UpdateManifest | null> {
+  const apiUrl = githubLatestReleaseApiUrl(feedUrl);
+  if (!apiUrl) return null;
+  const text = await fetchTextViaWeb(apiUrl);
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error('Metadata pembaruan bukan JSON yang valid.');
+  }
+  try {
+    const parsed = parseManifestFromGitHubRelease(data);
+    directApkUrlCache = parsed.directApkUrl ?? null;
+    return parsed.manifest;
+  } catch (err) {
+    const e = err as Error & { jsonAssetUrl?: string; apkAssetUrl?: string };
+    if (e?.message === 'MANIFEST_JSON_ASSET_ONLY' && e.jsonAssetUrl) {
+      const manifestText = await fetchTextViaWeb(e.jsonAssetUrl);
+      const manifest = parseUpdateManifest(manifestText);
+      directApkUrlCache = e.apkAssetUrl || null;
+      return manifest;
+    }
+    throw err;
+  }
+}
+
 export async function fetchUpdateManifest(url: string = UPDATE_FEED_URL): Promise<UpdateManifest> {
-  const text = await fetchManifestText(url);
-  return parseUpdateManifest(text);
+  try {
+    const text = await fetchManifestText(url);
+    const manifest = parseUpdateManifest(text);
+    // simpan URL unduhan langsung default
+    directApkUrlCache = null;
+    return manifest;
+  } catch (err) {
+    // Jalur cadangan: GitHub Releases API lewat fetch() WebView (CORS didukung).
+    const fallback = await fetchManifestFromGitHubApi(url).catch(() => null);
+    if (fallback) return fallback;
+    throw err;
+  }
 }
 
 export async function checkNativeUpdate(
@@ -103,7 +166,7 @@ export async function checkNativeUpdate(
 }
 
 export function apkUrlFor(feedUrl: string = UPDATE_FEED_URL): string {
-  return resolveApkUrl(feedUrl);
+  return directApkUrlCache || resolveApkUrl(feedUrl);
 }
 
 export function onDownloadProgress(cb: (event: DownloadProgressEvent) => void): () => void {

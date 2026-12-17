@@ -1,6 +1,6 @@
 /**
  * Label manusiawi untuk tag pola soal (dipakai di kartu diagnosis, hasil, & drill).
- * Contoh: "factor:7" → "Faktor 7", "square:11-20" → "Kuadrat 11–20".
+ * Contoh: "factor:7" → "Faktor 7", "square:11-20" → "Kuadrat 11-20".
  */
 
 const OP_LABELS: Record<string, string> = {
@@ -31,8 +31,8 @@ export function describeTag(tag: string): string {
   if (tag === 'has_borrow:true') return 'Pengurangan dengan meminjam';
   if (tag === 'has_borrow:false') return 'Pengurangan tanpa meminjam';
   if (tag === 'negative:true') return 'Hasil negatif';
-  if (tag.startsWith('square:')) return `Kuadrat ${tag.slice(7).replace('-', '–')}`;
-  if (tag.startsWith('cube:')) return `Kubik ${tag.slice(5).replace('-', '–')}`;
+  if (tag.startsWith('square:')) return `Kuadrat ${tag.slice(7).replace('-', '-')}`;
+  if (tag.startsWith('cube:')) return `Kubik ${tag.slice(5).replace('-', '-')}`;
   if (tag.startsWith('pow:e')) return `Pangkat ${tag.slice(5)}`;
   if (tag.startsWith('ans:')) return `Jawaban ${tag.slice(4).replace('d', ' digit')}`;
   return tag;

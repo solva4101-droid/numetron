@@ -417,7 +417,7 @@ describe('statsCalculator: makeSessionId & buildSessionRecord', () => {
 
   it('menandai isDrill untuk sesi drill tertarget', () => {
     const cfg = makeConfig({
-      ...buildPresetConfig(PRESETS[0]),
+      ...buildPresetConfig(PRESETS.find((p) => p.id === 'mul-basic')!),
       isWeaknessDrill: true,
       targetTags: ['factor:7'],
     });

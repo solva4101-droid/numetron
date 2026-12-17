@@ -44,7 +44,7 @@ export function CountdownOverlay({ totalQuestions, onComplete }: CountdownOverla
       </div>
 
       <p className="mt-10 max-w-xs text-sm leading-relaxed text-muted">
-        Soal pertama muncul setelah hitungan selesai. Tidak ada auto-submit — tekan{' '}
+        Soal pertama muncul setelah hitungan selesai. Tidak ada auto-submit - tekan{' '}
         <span className="font-semibold text-ink">OK</span> untuk mengunci jawaban.
       </p>
     </div>

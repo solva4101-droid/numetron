@@ -19,7 +19,13 @@ export const BACKUP_SCHEMA_VERSION = 1;
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
   hapticsEnabled: true,
+  soundEnabled: true,
   autoUpdateCheck: true,
+  arenaLayoutSlot: 1,
+  arenaLayouts: {
+    1: { submitPosition: 'bottom', keypadSize: 'big' },
+    2: { submitPosition: 'top', keypadSize: 'normal' },
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -225,14 +231,28 @@ function sanitizeMulCell(raw: unknown): MulCellStats | null {
   };
 }
 
+function sanitizeArenaLayout(raw: unknown, _fallback: AppSettings['arenaLayouts'][1]): AppSettings['arenaLayouts'][1] {
+  const r = isObj(raw) ? raw : {};
+  const submitPosition = r.submitPosition === 'top' ? 'top' : 'bottom';
+  const keypadSize = r.keypadSize === 'normal' || r.keypadSize === 'xl' ? r.keypadSize : 'big';
+  return { submitPosition, keypadSize };
+}
+
 function sanitizeSettings(raw: unknown): AppSettings | undefined {
   if (!isObj(raw)) return undefined;
   const theme: ThemePreference =
     raw.theme === 'light' || raw.theme === 'dark' || raw.theme === 'system' ? raw.theme : 'system';
+  const layoutsRaw = isObj(raw.arenaLayouts) ? raw.arenaLayouts : {};
   const settings: AppSettings = {
     theme,
     hapticsEnabled: bool(raw.hapticsEnabled, DEFAULT_SETTINGS.hapticsEnabled),
+    soundEnabled: bool(raw.soundEnabled, DEFAULT_SETTINGS.soundEnabled),
     autoUpdateCheck: bool(raw.autoUpdateCheck, DEFAULT_SETTINGS.autoUpdateCheck ?? true),
+    arenaLayoutSlot: raw.arenaLayoutSlot === 2 ? 2 : 1,
+    arenaLayouts: {
+      1: sanitizeArenaLayout(layoutsRaw['1'], DEFAULT_SETTINGS.arenaLayouts[1]),
+      2: sanitizeArenaLayout(layoutsRaw['2'], DEFAULT_SETTINGS.arenaLayouts[2]),
+    },
   };
   if (typeof raw.lastUpdateCheckAt === 'number' && Number.isFinite(raw.lastUpdateCheckAt)) {
     settings.lastUpdateCheckAt = raw.lastUpdateCheckAt;

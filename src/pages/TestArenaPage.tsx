@@ -249,7 +249,7 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
     return () => window.clearInterval(id);
   }, [phase]);
 
-  // Keyboard fisik penuh: 0–9, '-', Backspace, Delete/Esc (clear), Enter (OK).
+  // Keyboard fisik penuh: 0-9, '-', Backspace, Delete/Esc (clear), Enter (OK).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -488,7 +488,7 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
                       input === '' ? 'text-muted/40' : 'text-ink',
                     )}
                   >
-                    {input === '' ? '—' : input.replace('-', '−')}
+                    {input === '' ? '-' : input.replace('-', '−')}
                     {input !== '' && (
                       <span
                         className="ml-0.5 inline-block h-7 w-0.5 animate-pulse bg-accent align-middle"
@@ -501,7 +501,7 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
                 <p className="mt-5 text-center text-xs leading-relaxed text-muted">
                   {config.feedbackMode === 'instant'
                     ? 'Kilatan hijau / merah muncul setiap jawaban dikunci.'
-                    : 'Mode ujian — umpan balik di akhir sesi.'}
+                    : 'Mode ujian - umpan balik di akhir sesi.'}
                 </p>
               </div>
             )}
@@ -521,7 +521,7 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
                 onSubmit={submit}
               />
               <p className="mt-2 hidden text-center text-[11px] text-muted sm:block">
-                Keyboard: 0–9 · − · Backspace · Esc (hapus) · Enter (OK)
+                Keyboard: 0-9 · − · Backspace · Esc (hapus) · Enter (OK)
               </p>
             </div>
           </footer>

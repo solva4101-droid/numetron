@@ -19,7 +19,7 @@ const DIGIT_KEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3'] as const;
 const KEY_CLASS =
   'tnum flex h-14 min-h-12 items-center justify-center rounded-2xl border border-line bg-panel text-2xl font-semibold text-ink shadow-[0_1px_0_rgba(0,0,0,0.05)] transition select-none active:scale-[0.97] active:bg-panel2 disabled:opacity-45 sm:h-16';
 
-/** Numpad kalkulator thumb-friendly: 0–9, C, ⌫, opsional −, dan OK lebar. */
+/** Numpad kalkulator thumb-friendly: 0-9, C, ⌫, opsional −, dan OK lebar. */
 export function Numpad({
   allowNegative,
   negativeActive = false,

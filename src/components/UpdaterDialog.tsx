@@ -18,7 +18,7 @@ function releaseDate(iso: string): string | null {
 }
 
 /**
- * Dialog/banner pembaruan global: changelog, unduh dengan progress 0–100%,
+ * Dialog/banner pembaruan global: changelog, unduh dengan progress 0-100%,
  * verifikasi SHA-256 (native), lalu buka installer Android via FileProvider.
  */
 export default function UpdaterDialog() {
@@ -183,7 +183,7 @@ export default function UpdaterDialog() {
                 <span className="font-semibold text-ink">Izinkan dari sumber ini</span> untuk
                 Numetron, lalu kembali ke sini dan tekan{' '}
                 <span className="font-semibold text-ink">Pasang Sekarang</span>. File APK sudah
-                tersimpan di cache — tidak perlu mengunduh ulang.
+                tersimpan di cache - tidak perlu mengunduh ulang.
               </p>
             </div>
           </div>

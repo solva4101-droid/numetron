@@ -23,7 +23,7 @@ export interface SettingRow {
  * - sessions: ringkasan semua sesi; attempts detail untuk 100 sesi terbaru.
  * - tagStats: agregat profil kelemahan per tag pola.
  * - personalBests: rekor per configHash.
- * - mulCells: agregat sel perkalian dasar 1–10 × 1–10 untuk heatmap.
+ * - mulCells: agregat sel perkalian dasar 1-10 × 1-10 untuk heatmap.
  * - settings: preferensi aplikasi.
  */
 export class NumetronDatabase extends Dexie {

@@ -22,7 +22,7 @@ export const RECENT_WINDOW = 20;
 // Tag yang relevan untuk profil kelemahan
 // ---------------------------------------------------------------------------
 
-/** Tag `ans:*` & `multi:*` hanya metadata soal — tidak dinilai sebagai kelemahan. */
+/** Tag `ans:*` & `multi:*` hanya metadata soal - tidak dinilai sebagai kelemahan. */
 export function isScoredTag(tag: string): boolean {
   if (!tag) return false;
   if (tag.startsWith('ans:')) return false;
@@ -68,11 +68,11 @@ export interface WeaknessScoreInput {
 }
 
 /**
- * Skor kelemahan terkalibrasi 0–100:
+ * Skor kelemahan terkalibrasi 0-100:
  *  - 65% komponen kelambatan: rasio median thinking vs baseline digit yang setara.
  *    Rasio 1× → 0; 2× → 0.5; ≥3× → 1.
  *  - 35% komponen akurasi: proporsi jawaban salah.
- *  - Dikalikan faktor kepercayaan sampel n / (n + 3) agar 1–2 sampel tidak divonis.
+ *  - Dikalikan faktor kepercayaan sampel n / (n + 3) agar 1-2 sampel tidak divonis.
  */
 export function computeWeaknessScore(input: WeaknessScoreInput): number {
   const n = Math.max(0, input.totalAttempts);
@@ -251,7 +251,7 @@ export function tagSupportedByConfig(tag: string, cfg: SessionConfig): boolean {
 }
 
 /**
- * Memilih 1–N tag fokus yang bisa ditargetkan generator untuk sesi drill.
+ * Memilih 1-N tag fokus yang bisa ditargetkan generator untuk sesi drill.
  * Hanya tag drillable dengan skor > 0; memprioritaskan tag spesifik (factor:7)
  * di atas tag umum (op:mul) agar latihan benar-benar tertarget.
  */

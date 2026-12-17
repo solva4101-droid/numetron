@@ -15,7 +15,8 @@ import { checkPersonalBest, makeSessionId } from '../src/engine/statsCalculator'
 
 /** Konfigurasi "Perkalian Dasar" dengan jumlah soal tertentu. */
 export function mulConfig(total = 5): SessionConfig {
-  return makeConfig({ ...buildPresetConfig(PRESETS[0]), totalQuestions: total });
+  const preset = PRESETS.find((p) => p.id === 'mul-basic') ?? PRESETS[0];
+  return makeConfig({ ...buildPresetConfig(preset), totalQuestions: total, gameMode: 'questions' });
 }
 
 export interface RunOptions {

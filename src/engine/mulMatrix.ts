@@ -15,7 +15,7 @@ export interface MulPair {
 
 /**
  * Mengurai soal perkalian dasar murni berbentuk `a × b` dengan 1 ≤ a,b ≤ 10.
- * Soal multi-operasi atau faktor di luar 1–10 diabaikan.
+ * Soal multi-operasi atau faktor di luar 1-10 diabaikan.
  */
 export function parseMulPair(text: string): MulPair | null {
   const m = /^\s*(\d+)\s*×\s*(\d+)\s*$/.exec(text);

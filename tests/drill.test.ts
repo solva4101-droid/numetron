@@ -27,7 +27,7 @@ function countWhere(qs: GeneratedQuestion[], pred: (q: GeneratedQuestion) => boo
 // Sesi drill 70/30
 // ---------------------------------------------------------------------------
 describe('generateDrillQuestions: 70% fokus + 30% acak', () => {
-  const mulCfg = buildPresetConfig(PRESETS[0]); // Perkalian Dasar 1–10, 20 soal
+  const mulCfg = buildPresetConfig(PRESETS.find((p) => p.id === 'mul-basic')!); // Perkalian Dasar, 20 soal
 
   it('menghormati jumlah soal, anti-duplikat beruntun, & deterministik per seed', () => {
     const a = generateDrillQuestions(mulCfg, ['factor:7'], rng(1234));
@@ -254,10 +254,10 @@ describe('lib/tags: label manusiawi', () => {
     expect(describeTag('has_borrow:true')).toBe('Pengurangan dengan meminjam');
     expect(describeTag('has_borrow:false')).toBe('Pengurangan tanpa meminjam');
     expect(describeTag('negative:true')).toBe('Hasil negatif');
-    expect(describeTag('square:1-10')).toBe('Kuadrat 1–10');
-    expect(describeTag('square:11-20')).toBe('Kuadrat 11–20');
-    expect(describeTag('cube:1-10')).toBe('Kubik 1–10');
-    expect(describeTag('cube:11-20')).toBe('Kubik 11–20');
+    expect(describeTag('square:1-10')).toBe('Kuadrat 1-10');
+    expect(describeTag('square:11-20')).toBe('Kuadrat 11-20');
+    expect(describeTag('cube:1-10')).toBe('Kubik 1-10');
+    expect(describeTag('cube:11-20')).toBe('Kubik 11-20');
     expect(describeTag('pow:e2')).toBe('Pangkat 2');
     expect(describeTag('pow:e10')).toBe('Pangkat 10');
     expect(describeTag('ans:3d')).toBe('Jawaban 3 digit');

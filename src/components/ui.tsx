@@ -3,7 +3,7 @@ import type { Range } from '../types';
 import { cn } from '../lib/cn';
 
 // ---------------------------------------------------------------------------
-// NumberInput — input angka bulat dengan clamp saat blur
+// NumberInput - input angka bulat dengan clamp saat blur
 // ---------------------------------------------------------------------------
 
 interface NumberInputProps {
@@ -58,7 +58,7 @@ export function NumberInput({ value, min, max, onChange, ariaLabel, className, i
 }
 
 // ---------------------------------------------------------------------------
-// RangeField — pasangan input min–maks
+// RangeField - pasangan input min-maks
 // ---------------------------------------------------------------------------
 
 interface RangeFieldProps {
@@ -84,7 +84,7 @@ export function RangeField({ label, value, onChange, min, max, disabled, hint }:
             onChange={(v) => onChange({ ...value, min: v })}
             ariaLabel={`${label} minimum`}
           />
-          <span className="text-muted">–</span>
+          <span className="text-muted">-</span>
           <NumberInput
             value={value.max}
             min={min}
@@ -100,7 +100,7 @@ export function RangeField({ label, value, onChange, min, max, disabled, hint }:
 }
 
 // ---------------------------------------------------------------------------
-// Segmented — pilihan tunggal bergaya pil
+// Segmented - pilihan tunggal bergaya pil
 // ---------------------------------------------------------------------------
 
 export interface SegmentedOption<T extends string | number> {
@@ -154,7 +154,7 @@ export function Segmented<T extends string | number>({
 }
 
 // ---------------------------------------------------------------------------
-// Toggle — switch on/off
+// Toggle - switch on/off
 // ---------------------------------------------------------------------------
 
 interface ToggleProps {
@@ -195,7 +195,7 @@ export function Toggle({ checked, onChange, label, description }: ToggleProps) {
 }
 
 // ---------------------------------------------------------------------------
-// Dialog — modal terpusat dengan overlay gelap
+// Dialog - modal terpusat dengan overlay gelap
 // ---------------------------------------------------------------------------
 
 interface DialogProps {

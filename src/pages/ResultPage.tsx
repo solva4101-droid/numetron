@@ -6,7 +6,6 @@ import { computeDrillProgress } from '../engine/drillProgress';
 import { formatAnswer, formatClock, formatPercent, formatSeconds } from '../lib/format';
 import { describeTag, describeTags, pickDisplayTags } from '../lib/tags';
 import { cn } from '../lib/cn';
-import { ThemeToggle } from '../components/ThemeToggle';
 import DrillProgressCard from '../components/DrillProgressCard';
 import {
   ArrowLeftIcon,
@@ -118,7 +117,7 @@ export default function ResultPage({
       label: 'Median / soal',
       value: formatSeconds(metrics.medianTimeMs),
       unit: 'dtk',
-      sub: 'Metrik utama — tahan terhadap distraksi.',
+      sub: 'Metrik utama - tahan terhadap distraksi.',
     },
     {
       label: 'Rata-rata / soal',
@@ -191,7 +190,6 @@ export default function ResultPage({
                 Drill Tertarget
               </span>
             )}
-            <ThemeToggle />
           </div>
         </header>
 
@@ -409,7 +407,7 @@ export default function ResultPage({
               </span>
             </div>
             <p className="mt-1 text-[11px] leading-snug text-muted">
-              Soal yang salah atau paling lama dikerjakan (3–5 teratas) — periksa polanya.
+              Soal yang salah atau paling lama dikerjakan (3-5 teratas) - periksa polanya.
             </p>
 
             {diagnosisQuestions.length === 0 ? (
@@ -503,7 +501,7 @@ export default function ResultPage({
               </span>
               <div>
                 <p className="text-sm font-bold text-ink">
-                  {total === 0 ? 'Tidak ada jawaban tercatat.' : 'Sempurna — semua jawaban benar!'}
+                  {total === 0 ? 'Tidak ada jawaban tercatat.' : 'Sempurna - semua jawaban benar!'}
                 </p>
                 <p className="mt-0.5 text-xs leading-relaxed text-muted">
                   {total === 0
@@ -606,7 +604,7 @@ export default function ResultPage({
         </div>
 
         <p className="mt-4 text-center text-[11px] leading-relaxed text-muted">
-          Skor kelemahan 0–100 dihitung dari kelambatan relatif terhadap baseline digit + akurasi.
+          Skor kelemahan 0-100 dihitung dari kelambatan relatif terhadap baseline digit + akurasi.
           Semua data tersimpan lokal di perangkatmu.
         </p>
       </div>

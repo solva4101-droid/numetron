@@ -1,4 +1,4 @@
-import type { Operation, Range, SessionConfig } from '../types';
+import type { GameMode, NumberMode, Operation, PickedNumbers, Range, SessionConfig } from '../types';
 
 // ---------------------------------------------------------------------------
 // Konstanta & batas realistis
@@ -12,7 +12,7 @@ export const OP_SYMBOL: Record<Operation, string> = {
   add: '+',
   mul: '×',
   pow: '^',
-  sub: '−',
+  sub: '-',
   div: '÷',
 };
 
@@ -26,6 +26,7 @@ export const OP_NAME: Record<Operation, string> = {
 
 export const LIMITS = {
   questions: { min: 1, max: 200 },
+  durationSeconds: { min: 10, max: 3600 },
   addRange: { min: 1, max: 999 },
   subRange: { min: 1, max: 999 },
   mulFactor: { min: 1, max: 99 },
@@ -35,6 +36,9 @@ export const LIMITS = {
   powExp: { min: 1, max: 10 },
   opsPerQuestion: { min: 1, max: 3 },
 } as const;
+
+export const DURATION_PRESETS = [60, 180, 300] as const;
+export const QUESTION_PRESETS = [10, 20, 30, 50] as const;
 
 /** Batas realistis perpangkatan (PRD FR-2). */
 export const POW_BASE_CAP_BY_EXP = {
@@ -64,6 +68,9 @@ export const BASE_CONFIG: ConfigInput = {
   powExpRange: { min: 2, max: 2 },
   opsPerQuestion: 1,
   totalQuestions: 20,
+  durationSeconds: 60,
+  gameMode: 'questions',
+  numberMode: 'range',
   allowNegative: false,
   feedbackMode: 'instant',
 };
@@ -84,6 +91,36 @@ function sanitizeRange(range: Range | undefined, limits: { min: number; max: num
   return a <= b ? { min: a, max: b } : { min: b, max: a };
 }
 
+function uniqueSortedInts(values: unknown, min: number, max: number, limit = 30): number[] {
+  if (!Array.isArray(values)) return [];
+  const out: number[] = [];
+  for (const v of values) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) continue;
+    const i = Math.round(n);
+    if (i < min || i > max) continue;
+    if (!out.includes(i)) out.push(i);
+  }
+  out.sort((a, b) => a - b);
+  return out.slice(0, limit);
+}
+
+export function sanitizePickedNumbers(input: PickedNumbers | undefined): PickedNumbers | undefined {
+  if (!input || typeof input !== 'object') return undefined;
+  const picked: PickedNumbers = {
+    add: uniqueSortedInts(input.add, LIMITS.addRange.min, LIMITS.addRange.max),
+    sub: uniqueSortedInts(input.sub, LIMITS.subRange.min, LIMITS.subRange.max),
+    mulLeft: uniqueSortedInts(input.mulLeft, LIMITS.mulFactor.min, LIMITS.mulFactor.max),
+    mulRight: uniqueSortedInts(input.mulRight, LIMITS.mulFactor.min, LIMITS.mulFactor.max),
+    divDivisor: uniqueSortedInts(input.divDivisor, LIMITS.divDivisor.min, LIMITS.divDivisor.max),
+    divQuotient: uniqueSortedInts(input.divQuotient, LIMITS.divQuotient.min, LIMITS.divQuotient.max),
+    powBase: uniqueSortedInts(input.powBase, LIMITS.powBase.min, LIMITS.powBase.max),
+    powExp: uniqueSortedInts(input.powExp, LIMITS.powExp.min, LIMITS.powExp.max),
+  };
+  const hasAny = Object.values(picked).some((arr) => (arr?.length ?? 0) > 0);
+  return hasAny ? picked : undefined;
+}
+
 function fnv1a(str: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) {
@@ -95,13 +132,16 @@ function fnv1a(str: string): string {
 
 /**
  * Hash deterministik (FNV-1a 32-bit) dari parameter kesulitan konfigurasi.
- * Tidak memasukkan `label`, `feedbackMode`, `totalQuestions`, atau flag drill
- * sehingga sesi 10/20/50 soal dengan jenis soal sama tetap dapat dibandingkan.
+ * Tidak memasukkan label, feedbackMode, totalQuestions, atau flag drill
+ * sehingga sesi dengan jenis soal sama tetap dapat dibandingkan.
  */
 export function computeConfigHash(cfg: SessionConfig | ConfigInput): string {
   const ops = ALL_OPERATIONS.filter((o) => cfg.operations.includes(o));
+  const numberMode: NumberMode = cfg.numberMode === 'pick' ? 'pick' : cfg.numberMode === 'random' ? 'random' : 'range';
+  const gameMode: GameMode = cfg.gameMode === 'time' ? 'time' : 'questions';
+  const picked = sanitizePickedNumbers(cfg.pickedNumbers);
   const canonical = {
-    v: 1,
+    v: 2,
     ops,
     add: [cfg.addRange.min, cfg.addRange.max],
     sub: [cfg.subRange.min, cfg.subRange.max],
@@ -113,6 +153,9 @@ export function computeConfigHash(cfg: SessionConfig | ConfigInput): string {
     powE: [cfg.powExpRange.min, cfg.powExpRange.max],
     opq: cfg.opsPerQuestion,
     neg: !!cfg.allowNegative,
+    gm: gameMode,
+    nm: numberMode,
+    pk: picked ?? null,
   };
   return 'c' + fnv1a(JSON.stringify(canonical));
 }
@@ -136,12 +179,21 @@ export function sanitizeConfig(input: ConfigInput): Omit<SessionConfig, 'configH
   const powExpRange = sanitizeRange(input.powExpRange, LIMITS.powExp, BASE_CONFIG.powExpRange);
 
   const opsPerQuestion = clampInt(input.opsPerQuestion, LIMITS.opsPerQuestion.min, LIMITS.opsPerQuestion.max, 1);
+  const gameMode: GameMode = input.gameMode === 'time' ? 'time' : 'questions';
   const totalQuestions = clampInt(
     input.totalQuestions,
     LIMITS.questions.min,
-    LIMITS.questions.max,
-    BASE_CONFIG.totalQuestions,
+    gameMode === 'time' ? 999 : LIMITS.questions.max,
+    gameMode === 'time' ? 999 : BASE_CONFIG.totalQuestions,
   );
+  const durationSeconds = clampInt(
+    Number(input.durationSeconds ?? 60),
+    LIMITS.durationSeconds.min,
+    LIMITS.durationSeconds.max,
+    60,
+  );
+  const numberMode: NumberMode = input.numberMode === 'pick' ? 'pick' : input.numberMode === 'random' ? 'random' : 'range';
+  const pickedNumbers = numberMode === 'pick' ? sanitizePickedNumbers(input.pickedNumbers) : undefined;
 
   const sanitized: Omit<SessionConfig, 'configHash'> = {
     label: input.label?.trim() || '',
@@ -157,6 +209,10 @@ export function sanitizeConfig(input: ConfigInput): Omit<SessionConfig, 'configH
     powExpRange,
     opsPerQuestion,
     totalQuestions,
+    durationSeconds,
+    gameMode,
+    numberMode,
+    pickedNumbers,
     allowNegative: !!input.allowNegative,
     feedbackMode: input.feedbackMode === 'exam' ? 'exam' : 'instant',
     isWeaknessDrill: input.isWeaknessDrill,
@@ -177,26 +233,26 @@ export function makeConfig(input: ConfigInput): SessionConfig {
 export function describeConfig(cfg: ConfigInput | SessionConfig): string {
   const ops = ALL_OPERATIONS.filter((o) => cfg.operations.includes(o));
   const syms = ops.map((o) => OP_SYMBOL[o]).join(' ');
-  const multi = cfg.opsPerQuestion > 1 ? ` · ${cfg.opsPerQuestion} operasi` : '';
-  return `Kustom · ${syms}${multi} · ${cfg.totalQuestions} soal`;
+  const multi = cfg.opsPerQuestion > 1 ? ` / ${cfg.opsPerQuestion} operasi` : '';
+  const mode = cfg.gameMode === 'time' ? ` / ${cfg.durationSeconds ?? 60} dtk` : ` / ${cfg.totalQuestions} soal`;
+  return `Kustom / ${syms}${multi}${mode}`;
 }
 
 /** Ringkasan detail untuk kartu konfigurasi. */
 export function configDetail(cfg: SessionConfig): string {
   const bits: string[] = [];
-  if (cfg.operations.includes('mul')) {
-    bits.push(`× ${rangeText(cfg.mulLeftRange)} × ${rangeText(cfg.mulRightRange)}`);
-  }
+  if (cfg.operations.includes('mul')) bits.push(`× ${rangeText(cfg.mulLeftRange)} x ${rangeText(cfg.mulRightRange)}`);
   if (cfg.operations.includes('add')) bits.push(`+ ${rangeText(cfg.addRange)}`);
-  if (cfg.operations.includes('sub')) bits.push(`− ${rangeText(cfg.subRange)}${cfg.allowNegative ? ' (boleh negatif)' : ''}`);
+  if (cfg.operations.includes('sub')) bits.push(`- ${rangeText(cfg.subRange)}${cfg.allowNegative ? ' (boleh minus)' : ''}`);
   if (cfg.operations.includes('div')) bits.push(`÷ ${rangeText(cfg.divDivisorRange)} / ${rangeText(cfg.divQuotientRange)}`);
-  if (cfg.operations.includes('pow')) bits.push(`^ ${rangeText(cfg.powBaseRange)} ^ ${rangeText(cfg.powExpRange)}`);
+  if (cfg.operations.includes('pow')) bits.push(`^ basis ${rangeText(cfg.powBaseRange)} pangkat ${rangeText(cfg.powExpRange)}`);
   if (cfg.opsPerQuestion > 1) bits.push(`${cfg.opsPerQuestion} operasi/soal`);
-  return bits.join(' · ');
+  if (cfg.gameMode === 'time') bits.push(`${cfg.durationSeconds ?? 60} detik`);
+  return bits.join(' / ');
 }
 
 function rangeText(r: Range): string {
-  return r.min === r.max ? `${r.min}` : `${r.min}–${r.max}`;
+  return r.min === r.max ? `${r.min}` : `${r.min}-${r.max}`;
 }
 
 /** Apakah tombol minus pada numpad harus ditampilkan (opsi "Izinkan hasil negatif" aktif). */
@@ -218,65 +274,85 @@ export interface Preset {
 
 export const PRESETS: Preset[] = [
   {
-    id: 'mul-basic',
-    name: 'Perkalian Dasar',
-    description: 'Faktor 1–10 × 1–10',
+    id: 'flash-1min',
+    name: 'Kilat 1 Menit',
+    description: 'Perkalian cepat sampai waktu habis',
     badge: '×',
     config: {
       ...BASE_CONFIG,
-      label: 'Perkalian Dasar 1–10',
+      label: 'Kilat 1 Menit',
+      presetId: 'flash-1min',
+      operations: ['mul'],
+      mulLeftRange: { min: 1, max: 10 },
+      mulRightRange: { min: 1, max: 10 },
+      gameMode: 'time',
+      durationSeconds: 60,
+      totalQuestions: 999,
+    },
+  },
+  {
+    id: 'sprint-3min',
+    name: 'Sprint 3 Menit',
+    description: 'Tambah dan kali, kejar skor',
+    badge: '+×',
+    config: {
+      ...BASE_CONFIG,
+      label: 'Sprint 3 Menit',
+      presetId: 'sprint-3min',
+      operations: ['add', 'mul'],
+      addRange: { min: 10, max: 99 },
+      mulLeftRange: { min: 1, max: 10 },
+      mulRightRange: { min: 1, max: 10 },
+      gameMode: 'time',
+      durationSeconds: 180,
+      totalQuestions: 999,
+    },
+  },
+  {
+    id: 'mul-basic',
+    name: 'Perkalian Dasar',
+    description: 'Faktor 1-10 x 1-10',
+    badge: '×',
+    config: {
+      ...BASE_CONFIG,
+      label: 'Perkalian Dasar',
       presetId: 'mul-basic',
       operations: ['mul'],
       mulLeftRange: { min: 1, max: 10 },
       mulRightRange: { min: 1, max: 10 },
       totalQuestions: 20,
+      gameMode: 'questions',
     },
   },
   {
     id: 'add-2digit',
-    name: 'Penjumlahan 2 Digit',
-    description: 'Bilangan 10–99 + 10–99',
+    name: 'Tambah 2 Digit',
+    description: 'Bilangan 10-99 + 10-99',
     badge: '+',
     config: {
       ...BASE_CONFIG,
-      label: 'Penjumlahan 2 Digit',
+      label: 'Tambah 2 Digit',
       presetId: 'add-2digit',
       operations: ['add'],
       addRange: { min: 10, max: 99 },
       totalQuestions: 20,
+      gameMode: 'questions',
     },
   },
   {
     id: 'square-1-20',
-    name: 'Perpangkatan Kuadrat',
-    description: 'Basis 1–20 dikuadratkan',
-    badge: '²',
+    name: 'Kuadrat Cepat',
+    description: 'Basis 1-20 dikuadratkan',
+    badge: '^',
     config: {
       ...BASE_CONFIG,
-      label: 'Perpangkatan Kuadrat 1–20',
+      label: 'Kuadrat Cepat',
       presetId: 'square-1-20',
       operations: ['pow'],
       powBaseRange: { min: 1, max: 20 },
       powExpRange: { min: 2, max: 2 },
       totalQuestions: 20,
-    },
-  },
-  {
-    id: 'mixed-sprint',
-    name: 'Campuran Kilat',
-    description: '+ 2 digit, × 1–10, kuadrat 1–20',
-    badge: '+×²',
-    config: {
-      ...BASE_CONFIG,
-      label: 'Campuran Kilat',
-      presetId: 'mixed-sprint',
-      operations: ['add', 'mul', 'pow'],
-      addRange: { min: 10, max: 99 },
-      mulLeftRange: { min: 1, max: 10 },
-      mulRightRange: { min: 1, max: 10 },
-      powBaseRange: { min: 1, max: 20 },
-      powExpRange: { min: 2, max: 2 },
-      totalQuestions: 20,
+      gameMode: 'questions',
     },
   },
 ];
@@ -298,5 +374,7 @@ export function createCustomDraft(): ConfigInput {
     powExpRange: { min: 2, max: 2 },
     addRange: { min: 10, max: 99 },
     totalQuestions: 20,
+    gameMode: 'questions',
+    numberMode: 'range',
   };
 }

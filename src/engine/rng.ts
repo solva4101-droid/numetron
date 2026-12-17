@@ -34,7 +34,7 @@ export function pickOne<T>(rng: Rng, items: readonly T[]): T {
   return items[Math.floor(rng() * items.length)];
 }
 
-/** Fisher–Yates shuffle (mengembalikan array baru). */
+/** Fisher-Yates shuffle (mengembalikan array baru). */
 export function shuffle<T>(rng: Rng, items: readonly T[]): T[] {
   const out = items.slice();
   for (let i = out.length - 1; i > 0; i--) {

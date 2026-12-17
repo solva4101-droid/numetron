@@ -17,7 +17,6 @@ import {
 } from '../lib/format';
 import { describeTag } from '../lib/tags';
 import { cn } from '../lib/cn';
-import { ThemeToggle } from '../components/ThemeToggle';
 import TrendChart, { type TrendMetric } from '../components/TrendChart';
 import WeaknessHeatmap from '../components/WeaknessHeatmap';
 import { Segmented } from '../components/ui';
@@ -242,7 +241,6 @@ export default function HistoryPage({ snapshot, onBack, onOpenSettings, onDrill 
             <ArrowLeftIcon size={16} />
             Setup
           </button>
-          <ThemeToggle />
         </header>
 
         <div className="mt-5">
@@ -254,7 +252,7 @@ export default function HistoryPage({ snapshot, onBack, onOpenSettings, onDrill 
             Riwayat &amp; Progres
           </h1>
           <p className="mt-1 text-xs leading-relaxed text-muted sm:text-sm">
-            Performa lintas sesi, tren per konfigurasi, dan peta kelemahan perkalian dasar — semua
+            Performa lintas sesi, tren per konfigurasi, dan peta kelemahan perkalian dasar - semua
             tersimpan lokal di perangkatmu.
           </p>
         </div>
@@ -329,7 +327,7 @@ export default function HistoryPage({ snapshot, onBack, onOpenSettings, onDrill 
                 </span>
               </div>
               <p className="mt-1 text-[11px] leading-snug text-muted">
-                Diakumulasi dari seluruh sesi. Skor 0–100 memadukan kelambatan relatif terhadap
+                Diakumulasi dari seluruh sesi. Skor 0-100 memadukan kelambatan relatif terhadap
                 baseline digit dan rasio kesalahan.
               </p>
 
@@ -417,7 +415,7 @@ export default function HistoryPage({ snapshot, onBack, onOpenSettings, onDrill 
                   id="heatmap-heading"
                   className="text-sm font-bold tracking-tight text-ink"
                 >
-                  Heatmap Perkalian 1–10
+                  Heatmap Perkalian 1-10
                 </h2>
                 <span className="tnum rounded-full bg-panel2 px-2.5 py-0.5 text-[11px] font-semibold text-muted">
                   {snapshot.mulCells.length}/100 sel

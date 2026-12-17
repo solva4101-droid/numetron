@@ -284,9 +284,15 @@ function chooseSingleOp(cfg: SessionConfig, rng: Rng, focus: ParsedFocus): Opera
   return candidates[candidates.length - 1];
 }
 
+function pickNum(rng: Rng, range: Range, picked?: number[]): number {
+  if (picked && picked.length > 0) return pickOne(rng, picked);
+  return randInt(rng, range.min, range.max);
+}
+
 function generateAdd(cfg: SessionConfig, rng: Rng): Built {
-  const a = randInt(rng, cfg.addRange.min, cfg.addRange.max);
-  const b = randInt(rng, cfg.addRange.min, cfg.addRange.max);
+  const picked = cfg.numberMode === 'pick' ? cfg.pickedNumbers?.add : undefined;
+  const a = pickNum(rng, cfg.addRange, picked);
+  const b = pickNum(rng, cfg.addRange, picked);
   return {
     text: `${a} + ${b}`,
     answer: a + b,
@@ -297,8 +303,9 @@ function generateAdd(cfg: SessionConfig, rng: Rng): Built {
 }
 
 function generateSub(cfg: SessionConfig, rng: Rng): Built {
-  let a = randInt(rng, cfg.subRange.min, cfg.subRange.max);
-  let b = randInt(rng, cfg.subRange.min, cfg.subRange.max);
+  const picked = cfg.numberMode === 'pick' ? cfg.pickedNumbers?.sub : undefined;
+  let a = pickNum(rng, cfg.subRange, picked);
+  let b = pickNum(rng, cfg.subRange, picked);
   if (!cfg.allowNegative && a < b) [a, b] = [b, a];
   const negative = a < b;
   return {
@@ -312,11 +319,12 @@ function generateSub(cfg: SessionConfig, rng: Rng): Built {
 }
 
 function generateMul(cfg: SessionConfig, rng: Rng, focus: ParsedFocus): Built {
-  let a = randInt(rng, cfg.mulLeftRange.min, cfg.mulLeftRange.max);
-  let b = randInt(rng, cfg.mulRightRange.min, cfg.mulRightRange.max);
+  const pick = cfg.numberMode === 'pick';
+  let a = pickNum(rng, cfg.mulLeftRange, pick ? cfg.pickedNumbers?.mulLeft : undefined);
+  let b = pickNum(rng, cfg.mulRightRange, pick ? cfg.pickedNumbers?.mulRight : undefined);
 
   const factor = focus.factors.length > 0 ? pickOne(rng, focus.factors) : undefined;
-  if (factor !== undefined) {
+  if (factor !== undefined && !pick) {
     const canLeft = inRange(factor, cfg.mulLeftRange);
     const canRight = inRange(factor, cfg.mulRightRange);
     if (canLeft && (!canRight || rng() < 0.5)) a = factor;
@@ -334,11 +342,12 @@ function generateMul(cfg: SessionConfig, rng: Rng, focus: ParsedFocus): Built {
 }
 
 function generateDiv(cfg: SessionConfig, rng: Rng, focus: ParsedFocus): Built {
-  let divisor = randInt(rng, cfg.divDivisorRange.min, cfg.divDivisorRange.max);
-  let quotient = randInt(rng, cfg.divQuotientRange.min, cfg.divQuotientRange.max);
+  const pick = cfg.numberMode === 'pick';
+  let divisor = pickNum(rng, cfg.divDivisorRange, pick ? cfg.pickedNumbers?.divDivisor : undefined);
+  let quotient = pickNum(rng, cfg.divQuotientRange, pick ? cfg.pickedNumbers?.divQuotient : undefined);
 
   const factor = focus.factors.length > 0 ? pickOne(rng, focus.factors) : undefined;
-  if (factor !== undefined) {
+  if (factor !== undefined && !pick) {
     if (inRange(factor, cfg.divDivisorRange) && factor >= 2) divisor = factor;
     else if (inRange(factor, cfg.divQuotientRange)) quotient = factor;
   }
@@ -355,7 +364,17 @@ function generateDiv(cfg: SessionConfig, rng: Rng, focus: ParsedFocus): Built {
 }
 
 function generatePow(cfg: SessionConfig, rng: Rng, focus: ParsedFocus): Built {
-  const { base, exp } = pickPowPair(cfg, rng, focus);
+  const pick = cfg.numberMode === 'pick';
+  let base: number;
+  let exp: number;
+  if (pick && (cfg.pickedNumbers?.powBase?.length || cfg.pickedNumbers?.powExp?.length)) {
+    base = pickNum(rng, cfg.powBaseRange, cfg.pickedNumbers?.powBase);
+    exp = pickNum(rng, cfg.powExpRange, cfg.pickedNumbers?.powExp);
+  } else {
+    const pair = pickPowPair(cfg, rng, focus);
+    base = pair.base;
+    exp = pair.exp;
+  }
   const answer = Math.pow(base, exp);
   const extraTags: string[] = [];
   if (exp === 2) extraTags.push(`square:${squareBucket(base)}`);
@@ -1036,9 +1055,10 @@ export function generateSession(
   focusTags: string[] = [],
 ): GeneratedQuestion[] {
   const cfg = asSessionConfig(config);
+  const maxQ = cfg.gameMode === 'time' ? 999 : LIMITS.questions.max;
   const total = Math.max(
     LIMITS.questions.min,
-    Math.min(LIMITS.questions.max, Math.round(count ?? cfg.totalQuestions)),
+    Math.min(maxQ, Math.round(count ?? cfg.totalQuestions)),
   );
   const focus = focusTags.length > 0 ? parseFocusTags(focusTags) : EMPTY_FOCUS;
 

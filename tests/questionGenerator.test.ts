@@ -121,8 +121,8 @@ const rng = (seed: number) => mulberry32(seed);
 // ---------------------------------------------------------------------------
 describe('config: hash deterministik & sanitasi', () => {
   it('menghasilkan configHash yang sama untuk input yang sama', () => {
-    const a = makeConfig(PRESETS[0].config);
-    const b = makeConfig(PRESETS[0].config);
+    const a = makeConfig(PRESETS.find((p) => p.id === 'mul-basic')!.config);
+    const b = makeConfig(PRESETS.find((p) => p.id === 'mul-basic')!.config);
     expect(a.configHash).toBe(b.configHash);
     expect(a.configHash).toMatch(/^c[0-9a-f]{8}$/);
   });
@@ -150,12 +150,12 @@ describe('config: hash deterministik & sanitasi', () => {
   });
 
   it('berubah jika parameter kesulitan berubah', () => {
-    const base = makeConfig(PRESETS[0].config);
+    const base = makeConfig(PRESETS.find((p) => p.id === 'mul-basic')!.config);
     const variants = [
-      makeConfig({ ...PRESETS[0].config, mulRightRange: { min: 1, max: 12 } }),
-      makeConfig({ ...PRESETS[0].config, totalQuestions: 10, operations: ['add'] }),
-      makeConfig({ ...PRESETS[0].config, opsPerQuestion: 2 }),
-      makeConfig({ ...PRESETS[0].config, allowNegative: true }),
+      makeConfig({ ...PRESETS.find((p) => p.id === 'mul-basic')!.config, mulRightRange: { min: 1, max: 12 } }),
+      makeConfig({ ...PRESETS.find((p) => p.id === 'mul-basic')!.config, totalQuestions: 10, operations: ['add'] }),
+      makeConfig({ ...PRESETS.find((p) => p.id === 'mul-basic')!.config, opsPerQuestion: 2 }),
+      makeConfig({ ...PRESETS.find((p) => p.id === 'mul-basic')!.config, allowNegative: true }),
     ];
     for (const v of variants) expect(v.configHash).not.toBe(base.configHash);
     expect(new Set(PRESETS.map((p) => buildPresetConfig(p).configHash)).size).toBe(PRESETS.length);
@@ -203,7 +203,7 @@ describe('config: hash deterministik & sanitasi', () => {
 // ---------------------------------------------------------------------------
 describe('generator: preset cepat', () => {
   it('Perkalian Dasar 1–10: faktor dalam rentang, jawaban benar, tag lengkap', () => {
-    const cfg = buildPresetConfig(PRESETS[0]);
+    const cfg = buildPresetConfig(PRESETS.find((p) => p.id === 'mul-basic')!);
     const qs = generateSession(cfg, rng(101), 200);
     for (const q of qs) {
       const m = /^(\d+) × (\d+)$/.exec(q.text);
@@ -225,8 +225,8 @@ describe('generator: preset cepat', () => {
     }
   });
 
-  it('Penjumlahan 2 Digit: operand 10–99 dan tag carry akurat', () => {
-    const cfg = buildPresetConfig(PRESETS[1]);
+  it('Tambah 2 Digit: operand 10-99 dan tag carry akurat', () => {
+    const cfg = buildPresetConfig(PRESETS.find((p) => p.id === 'add-2digit')!);
     const qs = generateSession(cfg, rng(202), 200);
     for (const q of qs) {
       const m = /^(\d+) \+ (\d+)$/.exec(q.text);
@@ -248,8 +248,8 @@ describe('generator: preset cepat', () => {
     expect(qs.some((q) => q.tags.includes('has_carry:false'))).toBe(true);
   });
 
-  it('Perpangkatan Kuadrat 1–20: basis 1–20, eksponen 2, bucket square benar', () => {
-    const cfg = buildPresetConfig(PRESETS[2]);
+  it('Kuadrat Cepat: basis 1-20, eksponen 2, bucket square benar', () => {
+    const cfg = buildPresetConfig(PRESETS.find((p) => p.id === 'square-1-20')!);
     const qs = generateSession(cfg, rng(303), 200);
     for (const q of qs) {
       const m = /^(\d+)\^(\d+)$/.exec(q.text);
@@ -270,7 +270,18 @@ describe('generator: preset cepat', () => {
   });
 
   it('Campuran Kilat hanya memakai operasi yang dikonfigurasi', () => {
-    const cfg = buildPresetConfig(PRESETS[3]);
+    const cfg = makeConfig({
+      ...BASE_CONFIG,
+      label: 'Campuran Kilat',
+      operations: ['add', 'mul', 'pow'],
+      addRange: { min: 10, max: 99 },
+      mulLeftRange: { min: 1, max: 10 },
+      mulRightRange: { min: 1, max: 10 },
+      powBaseRange: { min: 1, max: 20 },
+      powExpRange: { min: 2, max: 2 },
+      totalQuestions: 20,
+      gameMode: 'questions',
+    });
     const qs = generateSession(cfg, rng(404), 300);
     const opsSeen = new Set<string>();
     for (const q of qs) {
@@ -430,7 +441,7 @@ describe('generator: aturan edge cases (FR-2)', () => {
   });
 
   it('menghormati jumlah soal custom & deterministik untuk seed yang sama', () => {
-    const cfg = makeConfig(PRESETS[0].config);
+    const cfg = makeConfig(PRESETS.find((p) => p.id === 'mul-basic')!.config);
     const a = generateSession(cfg, rng(11), 37);
     const b = generateSession(cfg, rng(11), 37);
     const c = generateSession(cfg, rng(12), 37);
@@ -627,7 +638,7 @@ describe('generator: multi-operasi KABATAKU / PEMDAS', () => {
 // ---------------------------------------------------------------------------
 describe('generator: focusTags', () => {
   it('factor:7 memaksa faktor 7 pada perkalian', () => {
-    const cfg = buildPresetConfig(PRESETS[0]);
+    const cfg = buildPresetConfig(PRESETS.find((p) => p.id === 'mul-basic')!);
     const qs = generateSession(cfg, rng(31), 100, ['factor:7']);
     for (const q of qs) {
       const m = /^(\d+) × (\d+)$/.exec(q.text)!;
@@ -664,7 +675,7 @@ describe('generator: focusTags', () => {
   });
 
   it('generateQuestion tunggal menghormati focusTags', () => {
-    const cfg = buildPresetConfig(PRESETS[0]);
+    const cfg = buildPresetConfig(PRESETS.find((p) => p.id === 'mul-basic')!);
     const r = rng(34);
     for (let i = 0; i < 50; i++) {
       const q = generateQuestion(cfg, r, ['factor:8']);

@@ -279,7 +279,13 @@ describe('backup: sanitasi isi file', () => {
     expect(parsed.settings).toEqual({
       theme: 'system',
       hapticsEnabled: true,
+      soundEnabled: true,
       autoUpdateCheck: false,
+      arenaLayoutSlot: 1,
+      arenaLayouts: {
+        1: { submitPosition: 'bottom', keypadSize: 'big' },
+        2: { submitPosition: 'bottom', keypadSize: 'big' },
+      },
       lastUpdateCheckAt: 123,
     });
   });

@@ -160,7 +160,13 @@ describe('repo: manualRollup, settings, clearAllData', () => {
     expect(await getSettings(db)).toEqual({
       theme: 'system',
       hapticsEnabled: true,
+      soundEnabled: true,
       autoUpdateCheck: true,
+      arenaLayoutSlot: 1,
+      arenaLayouts: {
+        1: { submitPosition: 'bottom', keypadSize: 'big' },
+        2: { submitPosition: 'top', keypadSize: 'normal' },
+      },
     });
     const saved = await saveSettings({ hapticsEnabled: false, theme: 'dark' }, db);
     expect(saved).toMatchObject({ hapticsEnabled: false, theme: 'dark', autoUpdateCheck: true });

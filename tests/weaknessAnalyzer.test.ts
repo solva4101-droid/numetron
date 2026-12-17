@@ -359,14 +359,24 @@ describe('weaknessAnalyzer: rankWeakTags & selectFocusTags', () => {
   });
 
   it('tagSupportedByConfig: mencocokkan tag dengan operasi & rentang konfigurasi', () => {
-    const mulCfg = buildPresetConfig(PRESETS[0]);
+    const mulCfg = buildPresetConfig(PRESETS.find((p) => p.id === 'mul-basic')!);
     expect(tagSupportedByConfig('op:mul', mulCfg)).toBe(true);
     expect(tagSupportedByConfig('op:add', mulCfg)).toBe(false);
     expect(tagSupportedByConfig('factor:7', mulCfg)).toBe(true);
     expect(tagSupportedByConfig('square:1-10', mulCfg)).toBe(false);
     expect(tagSupportedByConfig('pow:e2', mulCfg)).toBe(false);
 
-    const mixed = buildPresetConfig(PRESETS[3]); // add 10–99, mul 1–10, pow 1–20 ^2
+    const mixed = makeConfig({
+      ...BASE_CONFIG,
+      operations: ['add', 'mul', 'pow'],
+      addRange: { min: 10, max: 99 },
+      mulLeftRange: { min: 1, max: 10 },
+      mulRightRange: { min: 1, max: 10 },
+      powBaseRange: { min: 1, max: 20 },
+      powExpRange: { min: 2, max: 2 },
+      totalQuestions: 20,
+      gameMode: 'questions',
+    }); // add 10-99, mul 1-10, pow 1-20 ^2
     expect(tagSupportedByConfig('op:add', mixed)).toBe(true);
     expect(tagSupportedByConfig('op:sub', mixed)).toBe(false);
     expect(tagSupportedByConfig('factor:11', mixed)).toBe(true); // operasi mul ada
@@ -500,7 +510,7 @@ describe('weaknessAnalyzer: analyzeSession (integrasi)', () => {
       mk('6 × 6', 36, 36, 1000, 800, TAGS.q9),
       mk('8 × 8', 64, 64, 60_000, 5000, TAGS.q10),
     ];
-    const cfg = buildPresetConfig(PRESETS[0]);
+    const cfg = buildPresetConfig(PRESETS.find((p) => p.id === 'mul-basic')!);
     return {
       config: cfg,
       attempts: drafts,

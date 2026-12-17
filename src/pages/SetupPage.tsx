@@ -12,19 +12,21 @@ import {
   makeConfig,
 } from '../engine/config';
 import { cn } from '../lib/cn';
-import { ThemeToggle } from '../components/ThemeToggle';
+
 import { NumberInput, RangeField, Segmented, Toggle } from '../components/ui';
 import {
-  ChevronRightIcon,
-  HistoryIcon,
+
+
   LogoGlyph,
   PlayIcon,
   ShieldIcon,
-  SlidersIcon,
+
 } from '../components/icons';
 
 interface SetupPageProps {
+  initialConfig?: SessionConfig | null;
   onStart: (config: SessionConfig) => void;
+  onBack?: () => void;
   onOpenHistory?: () => void;
   onOpenSettings?: () => void;
 }
@@ -38,16 +40,16 @@ const MUL_DIGIT_PRESETS: Array<{ label: string; left: Range; right: Range }> = [
 ];
 
 const POW_PRESETS: Array<{ label: string; base: Range; exp: Range }> = [
-  { label: 'Kuadrat 1–20', base: { min: 1, max: 20 }, exp: { min: 2, max: 2 } },
-  { label: 'Kubik 1–12', base: { min: 1, max: 12 }, exp: { min: 3, max: 3 } },
-  { label: 'Pangkat 2–10 (basis 2–5)', base: { min: 2, max: 5 }, exp: { min: 2, max: 10 } },
+  { label: 'Kuadrat 1-20', base: { min: 1, max: 20 }, exp: { min: 2, max: 2 } },
+  { label: 'Kubik 1-12', base: { min: 1, max: 12 }, exp: { min: 3, max: 3 } },
+  { label: 'Pangkat 2-10 (basis 2-5)', base: { min: 2, max: 5 }, exp: { min: 2, max: 10 } },
 ];
 
 function sameRange(a: Range, b: Range): boolean {
   return a.min === b.min && a.max === b.max;
 }
 
-export default function SetupPage({ onStart, onOpenHistory, onOpenSettings }: SetupPageProps) {
+export default function SetupPage({ initialConfig: _initialConfig, onStart, onBack: _onBack, onOpenHistory: _onOpenHistory, onOpenSettings: _onOpenSettings }: SetupPageProps) {
   const [draft, setDraft] = useState<ConfigInput>(() => createCustomDraft());
 
   const update = (patch: Partial<ConfigInput>) => setDraft((d) => ({ ...d, ...patch }));
@@ -96,36 +98,10 @@ export default function SetupPage({ onStart, onOpenHistory, onOpenSettings }: Se
               </p>
             </div>
           </div>
-          <ThemeToggle className="shrink-0" />
+          
         </header>
 
-        {/* ------------------------------------------------------ Quick nav */}
-        {(onOpenHistory || onOpenSettings) && (
-          <nav aria-label="Navigasi cepat" className="mt-3 grid grid-cols-2 gap-2">
-            {onOpenHistory && (
-              <button
-                type="button"
-                onClick={onOpenHistory}
-                className="flex h-11 items-center gap-2 rounded-xl border border-line bg-panel px-3 text-left text-xs font-semibold text-ink transition hover:border-accent/50 hover:bg-panel2 active:scale-[0.98]"
-              >
-                <HistoryIcon size={16} className="shrink-0 text-accent-strong" />
-                <span className="min-w-0 flex-1 truncate">Riwayat &amp; Progres</span>
-                <ChevronRightIcon size={14} className="shrink-0 text-muted" />
-              </button>
-            )}
-            {onOpenSettings && (
-              <button
-                type="button"
-                onClick={onOpenSettings}
-                className="flex h-11 items-center gap-2 rounded-xl border border-line bg-panel px-3 text-left text-xs font-semibold text-ink transition hover:border-accent/50 hover:bg-panel2 active:scale-[0.98]"
-              >
-                <SlidersIcon size={16} className="shrink-0 text-accent-strong" />
-                <span className="min-w-0 flex-1 truncate">Pengaturan &amp; Data</span>
-                <ChevronRightIcon size={14} className="shrink-0 text-muted" />
-              </button>
-            )}
-          </nav>
-        )}
+
 
         {/* ---------------------------------------------------------- Presets */}
         <section className="mt-6" aria-labelledby="preset-heading">
@@ -212,7 +188,7 @@ export default function SetupPage({ onStart, onOpenHistory, onOpenSettings }: Se
                   onChange={(addRange) => update({ addRange })}
                   min={LIMITS.addRange.min}
                   max={LIMITS.addRange.max}
-                  hint="Kedua bilangan diambil dari rentang ini. 10–99 = penjumlahan 2 digit."
+                  hint="Kedua bilangan diambil dari rentang ini. 10-99 = penjumlahan 2 digit."
                 />
               )}
 
@@ -357,7 +333,7 @@ export default function SetupPage({ onStart, onOpenHistory, onOpenSettings }: Se
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-ink">Operasi per soal</p>
                 <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
-                  Pilih 2–3 untuk soal multi-operasi. Urutan mengikuti KABATAKU; tanda kurung
+                  Pilih 2-3 untuk soal multi-operasi. Urutan mengikuti KABATAKU; tanda kurung
                   ditampilkan eksplisit bila urutan diubah.
                 </p>
               </div>

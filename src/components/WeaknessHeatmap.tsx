@@ -6,7 +6,7 @@ import { cn } from '../lib/cn';
 
 const FACTORS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
-/** Warna latar sel berdasarkan skor kelemahan 0–100. */
+/** Warna latar sel berdasarkan skor kelemahan 0-100. */
 export function heatCellTone(score: number | null): string {
   if (score === null) return 'border border-line/70 bg-panel2';
   if (score < 5) return 'bg-good/15';
@@ -18,16 +18,16 @@ export function heatCellTone(score: number | null): string {
 }
 
 const LEGEND_TONES: Array<{ className: string; label: string }> = [
-  { className: 'bg-good/15', label: '0–5' },
-  { className: 'bg-good/30', label: '5–15' },
-  { className: 'bg-warn/35', label: '15–30' },
-  { className: 'bg-bad/45', label: '30–50' },
-  { className: 'bg-bad/65', label: '50–70' },
-  { className: 'bg-bad/85', label: '70–100' },
+  { className: 'bg-good/15', label: '0-5' },
+  { className: 'bg-good/30', label: '5-15' },
+  { className: 'bg-warn/35', label: '15-30' },
+  { className: 'bg-bad/45', label: '30-50' },
+  { className: 'bg-bad/65', label: '50-70' },
+  { className: 'bg-bad/85', label: '70-100' },
 ];
 
 /**
- * Heatmap Matriks Kelemahan perkalian dasar 1–10 × 1–10.
+ * Heatmap Matriks Kelemahan perkalian dasar 1-10 × 1-10.
  * Grid CSS kustom (tanpa aset): baris = faktor pertama, kolom = faktor kedua.
  */
 export default function WeaknessHeatmap({ cells }: { cells: MulCellStats[] }) {
@@ -163,7 +163,7 @@ export default function WeaknessHeatmap({ cells }: { cells: MulCellStats[] }) {
         </span>
       </div>
       <p className="mt-1.5 text-[11px] leading-snug text-muted">
-        Skor 0–100 membandingkan median berpikir sel dengan baseline panjang digit jawaban yang
+        Skor 0-100 membandingkan median berpikir sel dengan baseline panjang digit jawaban yang
         sama, ditambah rasio kesalahan. Sel simetris (a × b = b × a).
       </p>
     </div>

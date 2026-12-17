@@ -287,3 +287,95 @@ export async function importBackup(
     },
   );
 }
+
+
+export async function renameSession(
+  id: string,
+  customName: string,
+  db: NumetronDatabase = getDb(),
+): Promise<void> {
+  const session = await db.sessions.get(id);
+  if (!session) return;
+  const name = customName.trim().slice(0, 40);
+  await db.sessions.update(id, { customName: name || undefined });
+}
+
+function recomputePersonalBests(sessions: SessionRecord[]): PersonalBest[] {
+  const byHash = new Map<string, SessionRecord[]>();
+  for (const s of sessions) {
+    const arr = byHash.get(s.configHash) ?? [];
+    arr.push(s);
+    byHash.set(s.configHash, arr);
+  }
+  const out: PersonalBest[] = [];
+  for (const [configHash, list] of byHash) {
+    list.sort((a, b) => a.timestamp - b.timestamp);
+    let best: PersonalBest | null = null;
+    for (const s of list) {
+      const accuracy = s.accuracy;
+      const median = s.medianTimeMs;
+      if (!best) {
+        best = { configHash, bestAccuracy: accuracy, bestMedianTimeMs: median, achievedAt: s.timestamp, sessionId: s.id };
+        continue;
+      }
+      const isAccuracyPb = accuracy > best.bestAccuracy;
+      const speedPb: boolean = median < best.bestMedianTimeMs && accuracy >= best.bestAccuracy - 0.1;
+      if (isAccuracyPb || speedPb) {
+        best = {
+          configHash,
+          bestAccuracy: Math.max(best.bestAccuracy, accuracy),
+          bestMedianTimeMs: speedPb ? median : best.bestMedianTimeMs,
+          achievedAt: s.timestamp,
+          sessionId: s.id,
+        };
+      }
+    }
+    if (best) out.push(best);
+  }
+  return out;
+}
+
+async function rebuildDerivedData(db: NumetronDatabase): Promise<HistorySnapshot> {
+  const sessions = await getAllSessions(db);
+  // Rebuild personal bests from all remaining sessions (summary is enough).
+  const bests = recomputePersonalBests(sessions);
+  await db.personalBests.clear();
+  if (bests.length > 0) await db.personalBests.bulkPut(bests);
+
+  // Rebuild tag stats and mul cells from detailed sessions only.
+  const detailed = sessions.filter((s) => !s.isRolledUp && Array.isArray(s.attempts) && s.attempts.length > 0);
+  detailed.sort((a, b) => a.timestamp - b.timestamp);
+  let tagStats: WeaknessTagStats[] = [];
+  let mulCells: import('../types').MulCellStats[] = [];
+  const { analyzeSession } = await import('../engine/weaknessAnalyzer');
+  const { mergeMulCells } = await import('../engine/mulMatrix');
+  for (const s of detailed) {
+    const run = { config: s.config, attempts: s.attempts.map((a) => ({ ...a })), totalTimeMs: s.totalTimeMs, startedAt: s.timestamp, finishedAt: s.timestamp };
+    const analysis = analyzeSession(run as any, tagStats, s.timestamp);
+    tagStats = mergeStatLists(tagStats, analysis.updatedTagStats);
+    mulCells = mergeMulCells(mulCells, analysis.attempts, s.timestamp);
+  }
+  await db.tagStats.clear();
+  await db.mulCells.clear();
+  if (tagStats.length > 0) await db.tagStats.bulkPut(tagStats);
+  if (mulCells.length > 0) await db.mulCells.bulkPut(mulCells);
+
+  return loadSnapshot(db);
+}
+
+export async function deleteSessions(
+  ids: string[],
+  db: NumetronDatabase = getDb(),
+): Promise<HistorySnapshot> {
+  const unique = Array.from(new Set(ids.filter(Boolean)));
+  if (unique.length === 0) return loadSnapshot(db);
+  await db.transaction('rw', [db.sessions, db.tagStats, db.personalBests, db.mulCells], async () => {
+    await db.sessions.bulkDelete(unique);
+    await rebuildDerivedData(db);
+  });
+  return loadSnapshot(db);
+}
+
+export async function deleteSession(id: string, db: NumetronDatabase = getDb()): Promise<HistorySnapshot> {
+  return deleteSessions([id], db);
+}

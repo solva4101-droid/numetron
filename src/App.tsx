@@ -26,14 +26,16 @@ import { ThemeProvider } from './theme';
 import { UpdateProvider } from './update/UpdateProvider';
 import { useUpdater } from './update/updateContext';
 import { LogoGlyph } from './components/icons';
+import BottomNav, { type NavTab } from './components/BottomNav';
+import { setSoundEnabled } from './lib/sound';
+import HomePage from './pages/HomePage';
 import SetupPage from './pages/SetupPage';
 import TestArenaPage from './pages/TestArenaPage';
 import ResultPage from './pages/ResultPage';
 import HistoryPage from './pages/HistoryPage';
 import SettingsPage from './pages/SettingsPage';
 
-type Screen = 'setup' | 'arena' | 'result' | 'history' | 'settings';
-type SettingsReturn = 'setup' | 'history';
+type Screen = 'home' | 'setup' | 'arena' | 'result' | 'history' | 'settings';
 
 interface ResultState {
   analysis: SessionAnalysis;
@@ -52,7 +54,7 @@ const FALLBACK_CONFIGS: SessionConfig[] = [
   ...PRESETS.map((p) => buildPresetConfig(p)),
   makeConfig({
     ...BASE_CONFIG,
-    label: 'Kubik 1–12',
+    label: 'Kubik 1-12',
     operations: ['pow'],
     powBaseRange: { min: 1, max: 12 },
     powExpRange: { min: 3, max: 3 },
@@ -60,7 +62,7 @@ const FALLBACK_CONFIGS: SessionConfig[] = [
   }),
   makeConfig({
     ...BASE_CONFIG,
-    label: 'Pangkat 2–10',
+    label: 'Pangkat 2-10',
     operations: ['pow'],
     powBaseRange: { min: 2, max: 5 },
     powExpRange: { min: 2, max: 10 },
@@ -163,25 +165,26 @@ export default function App() {
 }
 
 function AppRouter() {
-  const [screen, setScreen] = useState<Screen>('setup');
+  const [screen, setScreen] = useState<Screen>('home');
   const [config, setConfig] = useState<SessionConfig | null>(null);
   const [result, setResult] = useState<ResultState | null>(null);
   const [arenaKey, setArenaKey] = useState(0);
   const [snapshot, setSnapshot] = useState<HistorySnapshot>(EMPTY_SNAPSHOT);
   const [ready, setReady] = useState(false);
-  const [settingsReturn, setSettingsReturn] = useState<SettingsReturn>('setup');
+
   const { dialogOpen, closeDialog } = useUpdater();
 
   // Referensi sinkron untuk mesin diagnostik & Personal Best saat sesi selesai.
   const tagStatsRef = useRef<WeaknessTagStats[]>([]);
   const bestsRef = useRef<Record<string, PersonalBest>>({});
 
-  const syncHapticsPreference = useCallback(async () => {
+  const syncPreferences = useCallback(async () => {
     try {
       const s = await getSettings();
       setHapticsAllowed(s.hapticsEnabled);
+      setSoundEnabled(s.soundEnabled ?? true);
     } catch {
-      /* pengaturan belum bisa dibaca → default aktif */
+      /* pengaturan belum bisa dibaca, pakai default */
     }
   }, []);
 
@@ -199,13 +202,13 @@ function AppRouter() {
   useEffect(() => {
     let alive = true;
     void (async () => {
-      await Promise.all([refreshSnapshot(), syncHapticsPreference()]);
+      await Promise.all([refreshSnapshot(), syncPreferences()]);
       if (alive) setReady(true);
     })();
     return () => {
       alive = false;
     };
-  }, [refreshSnapshot, syncHapticsPreference]);
+  }, [refreshSnapshot, syncPreferences]);
 
   const handleStart = useCallback((next: SessionConfig) => {
     setConfig(next);
@@ -253,7 +256,7 @@ function AppRouter() {
   const handleExit = useCallback(() => {
     setResult(null);
     setConfig(null);
-    setScreen('setup');
+    setScreen('home');
   }, []);
 
   const handleRetry = useCallback(() => {
@@ -265,7 +268,7 @@ function AppRouter() {
   const handleHome = useCallback(() => {
     setResult(null);
     setConfig(null);
-    setScreen('setup');
+    setScreen('home');
   }, []);
 
   /** "Perkuat Bagian Ini" dari halaman hasil: sumber = konfigurasi sesi barusan. */
@@ -313,45 +316,30 @@ function AppRouter() {
   );
 
   const handleOpenHistory = useCallback(() => setScreen('history'), []);
-  const handleOpenSettingsFromSetup = useCallback(() => {
-    setSettingsReturn('setup');
-    setScreen('settings');
-  }, []);
-  const handleOpenSettingsFromHistory = useCallback(() => {
-    setSettingsReturn('history');
-    setScreen('settings');
-  }, []);
-  const handleBackToSetup = useCallback(() => setScreen('setup'), []);
-  const handleSettingsBack = useCallback(
-    () => setScreen(settingsReturn === 'history' ? 'history' : 'setup'),
-    [settingsReturn],
-  );
+  const handleOpenSettings = useCallback(() => setScreen('settings'), []);
+  const handleBackHome = useCallback(() => setScreen('home'), []);
 
   const handleDataChanged = useCallback(async () => {
     await refreshSnapshot();
-    await syncHapticsPreference();
-  }, [refreshSnapshot, syncHapticsPreference]);
+    await syncPreferences();
+  }, [refreshSnapshot, syncPreferences]);
 
   // Handler tombol Back hardware Android untuk layar non-arena.
-  // (Di arena, TestArenaPage mendaftarkan listener sendiri untuk konfirmasi jeda.)
   useEffect(() => {
     if (!Capacitor.isNativePlatform() || screen === 'arena') return;
     let disposed = false;
     let handle: PluginListenerHandle | null = null;
     void CapacitorApp.addListener('backButton', () => {
       if (dialogOpen) {
-        // Saat mengunduh, closeDialog mengabaikan permintaan tutup.
         closeDialog();
         return;
       }
-      if (screen === 'setup') {
+      if (screen === 'home') {
         void CapacitorApp.exitApp().catch(() => {});
       } else if (screen === 'result') {
         handleHome();
-      } else if (screen === 'settings' && settingsReturn === 'history') {
-        setScreen('history');
       } else {
-        setScreen('setup');
+        setScreen('home');
       }
     })
       .then((h) => {
@@ -363,7 +351,7 @@ function AppRouter() {
       disposed = true;
       if (handle) void handle.remove().catch(() => {});
     };
-  }, [screen, settingsReturn, handleHome, dialogOpen, closeDialog]);
+  }, [screen, handleHome, dialogOpen, closeDialog]);
 
   if (!ready) {
     return (
@@ -402,26 +390,37 @@ function AppRouter() {
     );
   }
 
-  if (screen === 'history') {
+  if (screen === 'setup') {
     return (
-      <HistoryPage
-        snapshot={snapshot}
-        onBack={handleBackToSetup}
-        onOpenSettings={handleOpenSettingsFromHistory}
-        onDrill={handleGlobalDrill}
+      <SetupPage
+        initialConfig={config}
+        onStart={handleStart}
+        onBack={handleBackHome}
       />
     );
   }
 
-  if (screen === 'settings') {
-    return <SettingsPage onBack={handleSettingsBack} onDataChanged={handleDataChanged} />;
-  }
-
+  const activeTab: NavTab = screen === 'history' ? 'history' : screen === 'settings' ? 'settings' : 'home';
   return (
-    <SetupPage
-      onStart={handleStart}
-      onOpenHistory={handleOpenHistory}
-      onOpenSettings={handleOpenSettingsFromSetup}
-    />
+    <>
+      {screen === 'history' ? (
+        <HistoryPage
+          snapshot={snapshot}
+          onBack={handleBackHome}
+          onOpenSettings={handleOpenSettings}
+          onDrill={handleGlobalDrill}
+        />
+      ) : screen === 'settings' ? (
+        <SettingsPage onBack={handleBackHome} onDataChanged={handleDataChanged} />
+      ) : (
+        <HomePage
+          snapshot={snapshot}
+          onStart={handleStart}
+          onEditPreset={(cfg) => { setConfig(cfg); setScreen('setup'); }}
+          onOpenCustom={() => { setConfig(null); setScreen('setup'); }}
+        />
+      )}
+      <BottomNav active={activeTab} onChange={(tab) => setScreen(tab === 'home' ? 'home' : tab)} />
+    </>
   );
 }

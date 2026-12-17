@@ -295,7 +295,7 @@ export default function SettingsPage({ onBack, onDataChanged }: SettingsPageProp
             Pengaturan &amp; Data
           </h1>
           <p className="mt-1 text-xs leading-relaxed text-muted sm:text-sm">
-            Tema, pengaturan getaran, monitor penyimpanan, serta backup JSON — semuanya diproses
+            Tema, pengaturan getaran, monitor penyimpanan, serta backup JSON - semuanya diproses
             di perangkat ini tanpa server.
           </p>
         </div>
@@ -629,7 +629,7 @@ export default function SettingsPage({ onBack, onDataChanged }: SettingsPageProp
                 <p className="animate-fade mt-3 flex items-start gap-2 rounded-xl border border-good/30 bg-good/10 px-3 py-2 text-xs leading-relaxed text-good">
                   <CheckIcon size={15} className="mt-0.5 shrink-0" />
                   <span>
-                    Numetron sudah memakai versi terbaru (build {appInfo?.versionCode ?? '—'}).
+                    Numetron sudah memakai versi terbaru (build {appInfo?.versionCode ?? '-'}).
                   </span>
                 </p>
               )}
@@ -670,7 +670,7 @@ export default function SettingsPage({ onBack, onDataChanged }: SettingsPageProp
                     <InfoIcon size={15} className="mt-0.5 shrink-0 text-warn" />
                     <span>
                       Izinkan pemasangan dari Numetron di Pengaturan Android. File APK sudah
-                      tersimpan di cache — lanjutkan tanpa mengunduh ulang.
+                      tersimpan di cache - lanjutkan tanpa mengunduh ulang.
                     </span>
                   </p>
                   <button

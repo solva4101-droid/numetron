@@ -6,7 +6,7 @@ import { selectFocusTags } from '../engine/weaknessAnalyzer';
 import { formatPercent, formatSeconds } from '../lib/format';
 import { describeTag } from '../lib/tags';
 import { cn } from '../lib/cn';
-import { FlameIcon, PlayIcon, SlidersIcon, TargetIcon } from '../components/icons';
+import { FlameIcon, LogoGlyph, PlayIcon, SlidersIcon, TargetIcon } from '../components/icons';
 
 interface HomePageProps {
   snapshot: HistorySnapshot;
@@ -101,14 +101,21 @@ export default function HomePage({
       <div className="mx-auto max-w-lg">
         <header className="mb-5 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold tracking-[0.18em] text-muted uppercase">Numetron</p>
-            <h1
-              className="mt-1 text-[30px] font-bold tracking-tight text-ink"
-              style={{ fontFamily: 'var(--font-sans)' }}
-            >
-              Siap latihan hari ini?
-            </h1>
-            <p className="mt-1 text-sm text-muted">Pilih mode, tekan Mulai, dan kejar rekor barumu.</p>
+            <div className="flex items-center gap-2.5">
+              <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl shadow-sm">
+                <LogoGlyph className="h-full w-full" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold tracking-[0.18em] text-muted uppercase">Tuno</p>
+                <h1
+                  className="mt-0.5 text-[30px] font-bold tracking-tight text-ink"
+                  style={{ fontFamily: 'var(--font-sans)' }}
+                >
+                  Siap latihan hari ini?
+                </h1>
+              </div>
+            </div>
+            <p className="mt-1.5 text-sm text-muted">Pilih mode, tekan Mulai, dan kejar rekor barumu.</p>
           </div>
           <div className="shrink-0 rounded-2xl bg-streak/15 px-3 py-2 text-right">
             <div className="flex items-center justify-end gap-1 text-streak whitespace-nowrap">

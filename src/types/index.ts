@@ -289,7 +289,7 @@ export interface MulCellStats {
 
 /** Isi file backup JSON (Export / Import). */
 export interface BackupData {
-  app: 'numetron';
+  app: 'tuno' | 'numetron';
   schemaVersion: number;
   exportedAt: number;
   sessions: SessionRecord[];

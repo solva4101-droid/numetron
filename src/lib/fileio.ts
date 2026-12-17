@@ -77,7 +77,7 @@ export async function saveTextFile(
     await Share.share({
       title: filename,
       url: uri,
-      dialogTitle: 'Simpan atau bagikan backup Numetron',
+      dialogTitle: 'Simpan atau bagikan cadangan Tuno',
     });
     return 'share';
   } catch (err) {

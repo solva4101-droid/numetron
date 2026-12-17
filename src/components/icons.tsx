@@ -252,8 +252,6 @@ export function InfoIcon(props: IconProps) {
   );
 }
 
-/** Logo Numetron - huruf N bergaya pada bidang membulat. */
-
 export function SettingsIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
@@ -272,10 +270,5 @@ export function PencilIcon(props: IconProps) {
   );
 }
 export function LogoGlyph({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
-      <path d="M6 18V6h2.6L15.4 14V6H18v12h-2.6L8.6 10v8H6Z" fill="currentColor" />
-      <circle cx="19" cy="18" r="1.6" fill="currentColor" opacity="0.55" />
-    </svg>
-  );
+  return <img src="/tuno-logo.jpg" alt="" aria-hidden="true" className={className} style={{ borderRadius: 8, objectFit: 'cover' }} />;
 }

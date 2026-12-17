@@ -417,8 +417,8 @@ function AppRouter() {
     return (
       <div className="grid min-h-dvh place-items-center bg-app text-muted">
         <div className="flex flex-col items-center gap-3">
-          <div className="grid h-12 w-12 animate-pulse place-items-center rounded-2xl bg-accent text-accent-ink">
-            <LogoGlyph className="h-7 w-7" />
+          <div className="h-14 w-14 animate-pulse overflow-hidden rounded-2xl shadow-sm">
+            <LogoGlyph className="h-full w-full" />
           </div>
           <p className="text-xs font-semibold">Memuat data lokal...</p>
         </div>

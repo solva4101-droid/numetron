@@ -1,8 +1,8 @@
 {
-  "name": "numetron",
+  "name": "tuno",
   "private": true,
   "version": "1.0.0",
-  "description": "Numetron — Alat ukur kecepatan, akurasi, & diagnostik berhitung dasar (offline-first Android APK)",
+  "description": "Tuno - Aplikasi latihan hitung cepat offline untuk Android",
   "type": "module",
   "scripts": {
     "dev": "vite",

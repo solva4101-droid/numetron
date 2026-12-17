@@ -57,10 +57,10 @@ function sampleBackup(): BackupData {
 }
 
 describe('backup: backupFilename', () => {
-  it('berformat numetron-backup-YYYYMMDD-HHmm.json', () => {
+  it('berformat tuno-backup-YYYYMMDD-HHmm.json', () => {
     const local = new Date(2026, 11, 17, 14, 5, 9);
-    expect(backupFilename(local)).toBe('numetron-backup-20261217-1405.json');
-    expect(backupFilename(local.getTime())).toBe('numetron-backup-20261217-1405.json');
+    expect(backupFilename(local)).toBe('tuno-backup-20261217-1405.json');
+    expect(backupFilename(local.getTime())).toBe('tuno-backup-20261217-1405.json');
   });
 });
 
@@ -72,7 +72,7 @@ describe('backup: buildBackup & parseBackup (roundtrip)', () => {
     expect(backup.exportedAt).toBe(1_700_000_000_000);
 
     const parsed = parseBackup(JSON.stringify(backup));
-    expect(parsed.app).toBe('numetron');
+    expect(parsed.app).toBe('tuno');
     expect(parsed.schemaVersion).toBe(1);
     expect(parsed.exportedAt).toBe(1_700_000_000_000);
     expect(parsed.sessions).toHaveLength(1);
@@ -115,7 +115,7 @@ describe('backup: parseBackup menolak input tidak valid dengan pesan jelas', () 
 
   it('bukan backup Numetron, versi tidak dikenal, atau struktur wajib hilang', () => {
     expect(() => parseBackup({ app: 'aplikasi-lain', schemaVersion: 1, sessions: [], tagStats: [] })).toThrow(
-      'bukan cadangan Numetron',
+      'bukan cadangan Tuno',
     );
     expect(() => parseBackup({ app: 'numetron', schemaVersion: 99, sessions: [], tagStats: [] })).toThrow(
       'versi aplikasi yang lebih baru',

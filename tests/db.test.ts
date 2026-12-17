@@ -207,7 +207,7 @@ describe('repo: exportBackup & importBackup', () => {
     await saveSettings({ hapticsEnabled: false, theme: 'dark' }, db);
 
     const backup = await exportBackup(db, 1_234_567);
-    expect(backup.app).toBe('numetron');
+    expect(backup.app).toBe('tuno');
     expect(backup.schemaVersion).toBe(1);
     expect(backup.exportedAt).toBe(1_234_567);
     expect(backup.sessions).toHaveLength(2);
@@ -279,7 +279,7 @@ describe('repo: exportBackup & importBackup', () => {
     await expect(importBackup('{rusak', db)).rejects.toThrow('File cadangan tidak bisa dibaca.');
     await expect(
       importBackup({ app: 'lain', schemaVersion: 1, sessions: [], tagStats: [] }, db),
-    ).rejects.toThrow('bukan cadangan Numetron');
+    ).rejects.toThrow('bukan cadangan Tuno');
     await expect(
       importBackup({ app: 'numetron', schemaVersion: 99, sessions: [], tagStats: [] }, db),
     ).rejects.toThrow('lebih baru');

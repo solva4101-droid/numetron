@@ -122,20 +122,31 @@ describe('canAutoCheck', () => {
 
 describe('normalizeChangelog', () => {
   it('memecah baris, menghapus bullet, dan mengabaikan baris kosong', () => {
-    expect(normalizeChangelog('- Drill lebih pintar\n\n* Perbaikan bug\n• UI baru\n  -  Tanpa bullet ')).toEqual([
+    expect(normalizeChangelog('- Drill lebih pintar\n\n* Perbaikan bug\n- Tampilan baru')).toEqual([
       'Drill lebih pintar',
       'Perbaikan bug',
-      'UI baru',
-      'Tanpa bullet',
+      'Tampilan baru',
     ]);
   });
 
-  it('membatasi maksimal 12 poin', () => {
-    const lines = Array.from({ length: 20 }, (_, i) => `- Poin ${i + 1}`).join('\n');
+  it('menyaring log commit teknis dan hash', () => {
+    const raw = [
+      'fix(ui): finalize stitch redesign wiring and arena features (537abab)',
+      'feat: tambah mode latihan',
+      'chore(release): bump version',
+      '- Perbaikan tampilan pembaruan',
+      'abc1234',
+      'Merge branch main',
+    ].join('\n');
+    expect(normalizeChangelog(raw)).toEqual(['Perbaikan tampilan pembaruan']);
+  });
+
+  it('membatasi maksimal 3 poin ramah pengguna', () => {
+    const lines = Array.from({ length: 10 }, (_, i) => `- Poin ${i + 1}`).join('\n');
     const result = normalizeChangelog(lines);
-    expect(result).toHaveLength(12);
+    expect(result).toHaveLength(3);
     expect(result[0]).toBe('Poin 1');
-    expect(result[11]).toBe('Poin 12');
+    expect(result[2]).toBe('Poin 3');
   });
 
   it('string kosong menghasilkan daftar kosong', () => {

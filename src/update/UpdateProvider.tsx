@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   canAutoCheck,
+  isNewerVersion,
   UPDATE_CHECK_COOLDOWN_MS,
   UPDATE_DISMISSED_KEY,
   UPDATE_LAST_CHECK_KEY,
@@ -46,11 +47,15 @@ function writeStoredNumber(key: string, value: number): void {
 function friendlyError(err: unknown): string {
   const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
   const msg = raw.replace(/^Error:\s*/i, '').trim();
-  if (!msg) return 'Terjadi kesalahan saat memproses pembaruan.';
-  if (/failed to fetch|network|fetch failed|load failed|timed? ?out|unknownhost|unable to resolve/i.test(msg)) {
-    return 'Tidak dapat terhubung ke server pembaruan. Periksa koneksi internet lalu coba lagi.';
+  if (!msg) return 'Periksa koneksi internet lalu coba lagi.';
+  if (/failed to fetch|network|fetch failed|load failed|timed? ?out|unknownhost|unable to resolve|http\s*\d+|econn|enotfound|socket|ssl|certificate|offline/i.test(msg)) {
+    return 'Periksa koneksi internet lalu coba lagi.';
   }
-  return msg;
+  // Sembunyikan pesan teknis mentah dari pengguna awam.
+  if (/sha|checksum|storage|permission_screen|installer|metadata|json|redirect|cache|apk/i.test(msg)) {
+    return 'Pembaruan tidak bisa diselesaikan. Coba lagi sebentar lagi.';
+  }
+  return 'Periksa koneksi internet lalu coba lagi.';
 }
 
 export function UpdateProvider({ children }: { children: ReactNode }) {
@@ -91,6 +96,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       // Auto-check fail-silent; cek manual menampilkan pesan.
       if (manual) {
+        setManifest(null);
         setPhase('error');
         setError(friendlyError(err));
       }
@@ -138,16 +144,54 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     UPDATE_FEED_CONFIGURED;
 
   const checkNow = useCallback(async () => {
-    if (!info || !SELF_UPDATE_ENABLED || !info.selfUpdateEnabled || !UPDATE_FEED_CONFIGURED) {
+    setDialogOpen(true);
+    if (busyRef.current) return;
+    setError(null);
+
+    if (!isNative()) {
+      setManifest(null);
+      setPhase('error');
+      setError('Pembaruan otomatis hanya tersedia di aplikasi Android.');
       return;
     }
-    await performCheck(info, true);
-  }, [info, performCheck]);
+    if (!SELF_UPDATE_ENABLED || !UPDATE_FEED_CONFIGURED) {
+      setManifest(null);
+      setPhase('error');
+      setError('Pembaruan belum tersedia saat ini. Coba lagi nanti.');
+      return;
+    }
+
+    let current = info;
+    if (!current) {
+      setPhase('checking');
+      current = await getNativeAppInfo();
+      if (current) setInfo(current);
+    }
+    if (!current) {
+      setPhase('error');
+      setError('Tidak bisa memeriksa pembaruan saat ini. Coba lagi.');
+      return;
+    }
+    if (!current.selfUpdateEnabled) {
+      setManifest(null);
+      setPhase('error');
+      setError('Pembaruan belum tersedia saat ini. Coba lagi nanti.');
+      return;
+    }
+
+    // Jika update sudah ditemukan sebelumnya, langsung tampilkan.
+    if (manifest && isNewerVersion(current.versionCode, manifest.version_code) && phase === 'available') {
+      setDialogOpen(true);
+      return;
+    }
+
+    await performCheck(current, true);
+  }, [info, manifest, performCheck, phase]);
 
   const startUpdate = useCallback(async () => {
     if (!manifest || busyRef.current) return;
     if (!isNative()) {
-      setError('Pembaruan langsung hanya tersedia di aplikasi Android.');
+      setError('Pembaruan otomatis hanya tersedia di aplikasi Android.');
       setPhase('error');
       setDialogOpen(true);
       return;

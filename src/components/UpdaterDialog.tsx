@@ -1,26 +1,31 @@
 import { useEffect } from 'react';
-import { formatBytes, formatDateTime } from '../lib/format';
+import { formatBytes } from '../lib/format';
 import { normalizeChangelog } from '../engine/updateManager';
+import { APP_VERSION } from '../lib/appInfo';
 import { useUpdater } from '../update/updateContext';
-import {
-  CheckIcon,
-  DownloadIcon,
-  InfoIcon,
-  RefreshIcon,
-  ShieldIcon,
-  XIcon,
-} from './icons';
+import { CheckIcon, DownloadIcon, InfoIcon, RefreshIcon, XIcon } from './icons';
 
-function releaseDate(iso: string): string | null {
-  if (!iso) return null;
-  const ts = Date.parse(iso);
-  return Number.isNaN(ts) ? null : formatDateTime(ts);
+function friendlyPhaseTitle(phase: string, hasManifest: boolean): string {
+  switch (phase) {
+    case 'checking':
+      return 'Mengecek Pembaruan';
+    case 'up_to_date':
+      return 'Aplikasi Sudah Terbaru';
+    case 'available':
+      return 'Pembaruan Tersedia';
+    case 'downloading':
+      return 'Mengunduh Pembaruan';
+    case 'needs_permission':
+      return 'Izinkan Pemasangan';
+    case 'installer_opened':
+      return 'Siap Dipasang';
+    case 'error':
+      return hasManifest ? 'Gagal Memperbarui' : 'Gagal Mengecek Pembaruan';
+    default:
+      return 'Pembaruan Aplikasi';
+  }
 }
 
-/**
- * Dialog/banner pembaruan global: changelog, unduh dengan progress 0-100%,
- * lalu buka installer Android.
- */
 export default function UpdaterDialog() {
   const {
     dialogOpen,
@@ -29,11 +34,11 @@ export default function UpdaterDialog() {
     progress,
     error,
     info,
+    checkNow,
     startUpdate,
     closeDialog,
   } = useUpdater();
 
-  // Tutup dengan tombol Escape (kecuali saat mengunduh).
   useEffect(() => {
     if (!dialogOpen) return;
     const onKey = (event: KeyboardEvent) => {
@@ -43,12 +48,15 @@ export default function UpdaterDialog() {
     return () => window.removeEventListener('keydown', onKey);
   }, [dialogOpen, phase, closeDialog]);
 
-  if (!dialogOpen || !manifest) return null;
+  if (!dialogOpen) return null;
 
   const downloading = phase === 'downloading';
-  const changelog = normalizeChangelog(manifest.changelog);
-  const published = releaseDate(manifest.updated_at);
+  const checking = phase === 'checking';
+  const changelog = manifest ? normalizeChangelog(manifest.changelog) : [];
   const pct = Math.max(0, Math.min(100, progress));
+  const currentVersion = info?.versionName || APP_VERSION;
+  const latestVersion = manifest?.version_name;
+  const title = friendlyPhaseTitle(phase, Boolean(manifest));
 
   return (
     <div
@@ -56,6 +64,7 @@ export default function UpdaterDialog() {
       role="dialog"
       aria-modal="true"
       aria-labelledby="update-dialog-title"
+      style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 0.75rem)' }}
     >
       <div
         className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"
@@ -67,90 +76,77 @@ export default function UpdaterDialog() {
 
       <div className="animate-slide-up relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-line bg-panel p-5 shadow-2xl">
         <div className="flex items-start gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-accent-soft text-accent-strong">
-            {phase === 'installer_opened' ? (
+          <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${phase === 'up_to_date' || phase === 'installer_opened' ? 'bg-good/15 text-good' : phase === 'error' ? 'bg-bad/10 text-bad' : 'bg-accent-soft text-accent-strong'}`}>
+            {phase === 'up_to_date' || phase === 'installer_opened' ? (
               <CheckIcon size={22} />
             ) : downloading ? (
               <DownloadIcon size={22} />
+            ) : checking ? (
+              <RefreshIcon size={22} className="animate-spin" />
+            ) : phase === 'error' ? (
+              <InfoIcon size={22} />
             ) : (
               <RefreshIcon size={22} />
             )}
           </span>
           <div className="min-w-0 flex-1">
-            <h2
-              id="update-dialog-title"
-              className="text-lg leading-tight font-extrabold tracking-tight text-ink"
-            >
-              {phase === 'installer_opened'
-                ? 'Installer Dibuka'
-                : downloading
-                  ? 'Mengunduh Pembaruan'
-                  : 'Pembaruan Tersedia'}
+            <h2 id="update-dialog-title" className="text-lg leading-tight font-extrabold tracking-tight text-ink">
+              {title}
             </h2>
-            <p className="tnum mt-0.5 text-xs text-muted">
-              Numetron v{manifest.version_name} · build {manifest.version_code}
+            <p className="mt-0.5 text-xs text-muted">
+              {manifest && latestVersion && latestVersion !== currentVersion
+                ? `Versi ${latestVersion}${manifest.apk_size_bytes ? ` • ${formatBytes(manifest.apk_size_bytes)}` : ''}`
+                : `Versi ${currentVersion}`}
             </p>
           </div>
           <button
             type="button"
             onClick={closeDialog}
             disabled={downloading}
-            aria-label="Tutup dialog pembaruan"
+            aria-label="Tutup"
             className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-line bg-panel2 text-muted transition hover:text-ink active:scale-95 disabled:opacity-40"
           >
             <XIcon size={16} />
           </button>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="tnum rounded-full bg-accent-soft px-2.5 py-0.5 font-bold text-accent-strong">
-            {formatBytes(manifest.apk_size_bytes)}
-          </span>
-          <span className="tnum inline-flex items-center gap-1 rounded-full bg-panel2 px-2.5 py-0.5 font-semibold text-muted">
-            <ShieldIcon size={11} /> Terverifikasi aman
-          </span>
-          {info && (
-            <span className="tnum rounded-full bg-panel2 px-2.5 py-0.5 font-semibold text-muted">
-              Terpasang: build {info.versionCode}
-            </span>
-          )}
-          {published && (
-            <span className="tnum rounded-full bg-panel2 px-2.5 py-0.5 font-semibold text-muted">
-              {published}
-            </span>
-          )}
-        </div>
-
-        {changelog.length > 0 && (
-          <div className="mt-3.5 rounded-2xl border border-line bg-panel2/60 p-3.5">
-            <p className="text-[10px] font-bold tracking-[0.12em] text-muted uppercase">
-              Yang baru
-            </p>
-            <ul className="mt-1.5 space-y-1.5">
-              {changelog.map((line, i) => (
-                <li key={`${i}-${line}`} className="flex gap-2 text-xs leading-relaxed text-ink">
-                  <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
+        {checking && (
+          <div className="mt-4 flex items-center gap-3 rounded-2xl border border-line bg-panel2/60 p-4" aria-live="polite">
+            <RefreshIcon size={18} className="animate-spin text-accent-strong" />
+            <p className="text-sm font-medium text-ink">Mengecek pembaruan...</p>
           </div>
         )}
 
-        {/* ------------------------------------------------ Status / Progress */}
+        {phase === 'up_to_date' && (
+          <div className="mt-4 rounded-2xl border border-good/30 bg-good/10 p-4">
+            <p className="text-sm font-semibold text-ink">Aplikasi sudah versi terbaru.</p>
+            <p className="mt-1 text-xs text-muted">Kamu sudah memakai versi paling baru.</p>
+          </div>
+        )}
+
         {phase === 'available' && (
-          <p className="mt-3.5 text-xs leading-relaxed text-muted">
-            Unduh dan pasang langsung dari dalam aplikasi. Data lokal (riwayat, rekor, heatmap)
-            tetap aman karena pembaruan ditandatangani dengan kunci yang sama.
-          </p>
+          <>
+            <p className="mt-4 text-sm leading-relaxed text-muted">Riwayat latihanmu tetap aman saat memperbarui.</p>
+            {changelog.length > 0 && (
+              <div className="mt-3.5 rounded-2xl border border-line bg-panel2/60 p-3.5">
+                <p className="text-[10px] font-bold tracking-[0.12em] text-muted uppercase">Yang baru</p>
+                <ul className="mt-1.5 space-y-1.5">
+                  {changelog.map((line, i) => (
+                    <li key={`${i}-${line}`} className="flex gap-2 text-xs leading-relaxed text-ink">
+                      <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
         )}
 
         {downloading && (
           <div className="mt-4" aria-live="polite">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-semibold text-ink">
-                {pct >= 100 ? 'Memverifikasi dan membuka installer...' : 'Mengunduh pembaruan...'}
-              </span>
+              <span className="text-sm font-semibold text-ink">Mengunduh pembaruan... {pct}%</span>
               <span className="tnum text-sm font-extrabold text-accent-strong">{pct}%</span>
             </div>
             <div
@@ -161,122 +157,84 @@ export default function UpdaterDialog() {
               aria-valuemax={100}
               aria-valuenow={pct}
             >
-              <div
-                className="h-full rounded-full bg-accent transition-[width] duration-200 ease-out"
-                style={{ width: `${Math.max(3, pct)}%` }}
-              />
+              <div className="h-full rounded-full bg-accent transition-[width] duration-200 ease-out" style={{ width: `${Math.max(3, pct)}%` }} />
             </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-muted">
-              Jangan tutup aplikasi. Setelah selesai, layar installer Android akan terbuka dan
-              kamu tinggal menekan <span className="font-bold text-ink">Perbarui / Install</span>.
-            </p>
+            <p className="mt-2 text-xs leading-relaxed text-muted">Tunggu sebentar, jangan tutup aplikasi.</p>
           </div>
         )}
 
         {phase === 'needs_permission' && (
-          <div className="mt-3.5 flex items-start gap-2.5 rounded-2xl border border-warn/35 bg-warn/10 p-3.5">
-            <InfoIcon size={16} className="mt-0.5 shrink-0 text-warn" />
-            <div className="text-xs leading-relaxed text-ink">
-              <p className="font-bold">Izinkan pemasangan dari Numetron</p>
-              <p className="mt-1 text-muted">
-                Layar Pengaturan Android sudah dibuka. Aktifkan{' '}
-                <span className="font-semibold text-ink">Izinkan dari sumber ini</span> untuk
-                Numetron, lalu kembali ke sini dan tekan{' '}
-                <span className="font-semibold text-ink">Pasang Sekarang</span>. File APK sudah
-                tersimpan di cache - tidak perlu mengunduh ulang.
-              </p>
-            </div>
+          <div className="mt-4 rounded-2xl border border-warn/35 bg-warn/10 p-4">
+            <p className="text-sm font-bold text-ink">Izinkan pemasangan</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">Aktifkan izin pemasangan di Pengaturan HP, lalu kembali ke sini dan tekan Pasang.</p>
           </div>
         )}
 
         {phase === 'installer_opened' && (
-          <div className="mt-3.5 flex items-start gap-2.5 rounded-2xl border border-good/35 bg-good/10 p-3.5">
-            <CheckIcon size={16} className="mt-0.5 shrink-0 text-good" />
-            <p className="text-xs leading-relaxed text-ink">
-              Layar installer Android sudah terbuka. Ikuti langkahnya untuk memperbarui Numetron.
-              Jika layar installer tidak muncul, tekan{' '}
-              <span className="font-semibold">Buka Installer Lagi</span>.
-            </p>
+          <div className="mt-4 rounded-2xl border border-good/30 bg-good/10 p-4">
+            <p className="text-sm font-bold text-ink">Siap dipasang</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">Ikuti petunjuk di layar untuk menyelesaikan pembaruan.</p>
           </div>
         )}
 
         {phase === 'error' && (
-          <div
-            role="alert"
-            className="mt-3.5 flex items-start gap-2.5 rounded-2xl border border-bad/35 bg-bad/10 p-3.5"
-          >
-            <InfoIcon size={16} className="mt-0.5 shrink-0 text-bad" />
-            <div className="text-xs leading-relaxed text-ink">
-              <p className="font-bold text-bad">Pembaruan gagal</p>
-              <p className="mt-0.5 text-muted">{error ?? 'Terjadi kesalahan tak terduga.'}</p>
-            </div>
+          <div role="alert" className="mt-4 rounded-2xl border border-bad/35 bg-bad/10 p-4">
+            <p className="text-sm font-bold text-bad">{manifest ? 'Gagal Mengunduh' : 'Gagal Mengecek Pembaruan'}</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">{error ?? 'Periksa koneksi internet lalu coba lagi.'}</p>
           </div>
         )}
 
-        {/* --------------------------------------------------------- Tombol aksi */}
         <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row">
+          {checking && (
+            <button type="button" onClick={closeDialog} className="btn-secondary flex-1">Tutup</button>
+          )}
+
+          {phase === 'up_to_date' && (
+            <>
+              <button type="button" onClick={closeDialog} className="btn-secondary flex-1">Tutup</button>
+              <button type="button" onClick={() => void checkNow()} className="btn-primary flex-1">
+                <RefreshIcon size={16} />
+                Cek Lagi
+              </button>
+            </>
+          )}
+
           {phase === 'available' && (
             <>
-              <button type="button" onClick={closeDialog} className="btn-secondary flex-1">
-                Nanti
-              </button>
-              <button
-                type="button"
-                onClick={() => void startUpdate()}
-                className="btn-primary flex-1"
-              >
+              <button type="button" onClick={closeDialog} className="btn-secondary flex-1">Nanti</button>
+              <button type="button" onClick={() => void startUpdate()} className="btn-primary flex-1">
                 <DownloadIcon size={17} />
-                Update Sekarang
+                Perbarui Sekarang
               </button>
             </>
           )}
 
           {phase === 'needs_permission' && (
             <>
-              <button type="button" onClick={closeDialog} className="btn-secondary flex-1">
-                Nanti
-              </button>
-              <button
-                type="button"
-                onClick={() => void startUpdate()}
-                className="btn-primary flex-1"
-              >
-                <ShieldIcon size={17} />
-                Pasang Sekarang
-              </button>
+              <button type="button" onClick={closeDialog} className="btn-secondary flex-1">Nanti</button>
+              <button type="button" onClick={() => void startUpdate()} className="btn-primary flex-1">Pasang</button>
             </>
           )}
 
           {phase === 'installer_opened' && (
             <>
-              <button type="button" onClick={closeDialog} className="btn-secondary flex-1">
-                Tutup
-              </button>
-              <button
-                type="button"
-                onClick={() => void startUpdate()}
-                className="btn-primary flex-1"
-              >
-                <RefreshIcon size={16} />
-                Buka Installer Lagi
-              </button>
+              <button type="button" onClick={closeDialog} className="btn-secondary flex-1">Tutup</button>
+              <button type="button" onClick={() => void startUpdate()} className="btn-primary flex-1">Pasang Lagi</button>
             </>
           )}
 
           {phase === 'error' && (
             <>
-              <button type="button" onClick={closeDialog} className="btn-secondary flex-1">
-                Tutup
-              </button>
-              <button
-                type="button"
-                onClick={() => void startUpdate()}
-                className="btn-primary flex-1"
-              >
+              <button type="button" onClick={closeDialog} className="btn-secondary flex-1">Tutup</button>
+              <button type="button" onClick={() => void (manifest ? startUpdate() : checkNow())} className="btn-primary flex-1">
                 <RefreshIcon size={16} />
                 Coba Lagi
               </button>
             </>
+          )}
+
+          {phase === 'idle' && (
+            <button type="button" onClick={closeDialog} className="btn-secondary flex-1">Tutup</button>
           )}
         </div>
       </div>

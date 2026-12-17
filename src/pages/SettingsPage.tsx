@@ -50,7 +50,7 @@ function MiniPreview({ submitPosition, keypadSize }: { submitPosition: ArenaSubm
 
 export default function SettingsPage({ onBack, onDataChanged }: SettingsPageProps) {
   const { preference, setPreference } = useTheme();
-  const { phase: updatePhase, checkNow } = useUpdater();
+  const { phase: updatePhase, manifest, checkNow, openDialog } = useUpdater();
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -282,16 +282,31 @@ export default function SettingsPage({ onBack, onDataChanged }: SettingsPageProp
             </div>
           )}
 
-          <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-panel2 px-3 py-3">
-            <div>
-              <p className="text-sm font-semibold text-ink">Versi {APP_VERSION}</p>
-              <p className="text-[11px] text-muted">Numetron siap dipakai offline.</p>
+          <button
+            type="button"
+            onClick={() => { if (updatePhase === 'available' && manifest) { openDialog(); } else { void checkNow(); } }}
+            disabled={updatePhase === 'checking' || updatePhase === 'downloading'}
+            className="mt-4 flex w-full items-center justify-between gap-3 rounded-xl bg-panel2 px-3 py-3 text-left transition hover:bg-panel3 disabled:opacity-70"
+          >
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-semibold text-ink">Versi {APP_VERSION}</p>
+                {updatePhase === 'available' && manifest && (
+                  <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-bold text-accent-strong">Pembaruan tersedia</span>
+                )}
+                {updatePhase === 'up_to_date' && (
+                  <span className="rounded-full bg-good/10 px-2 py-0.5 text-[10px] font-bold text-good">Sudah terbaru</span>
+                )}
+              </div>
+              <p className="text-[11px] text-muted">
+                {updatePhase === 'available' && manifest ? `Versi ${manifest.version_name} siap dipasang.` : updatePhase === 'checking' ? 'Sedang mengecek pembaruan...' : 'Ketuk untuk cek pembaruan.'}
+              </p>
             </div>
-            <button type="button" onClick={() => void checkNow()} disabled={updatePhase === 'checking' || updatePhase === 'downloading'} className="btn-secondary h-10 px-3 text-xs">
+            <span className="btn-secondary pointer-events-none h-10 shrink-0 px-3 text-xs">
               <RefreshIcon size={14} className={updatePhase === 'checking' ? 'animate-spin' : undefined} />
               {updatePhase === 'checking' ? 'Mengecek...' : 'Cek Pembaruan'}
-            </button>
-          </div>
+            </span>
+          </button>
 
           {!confirmClear ? (
             <button type="button" onClick={() => setConfirmClear(true)} className="btn-ghost mt-3 w-full text-bad hover:bg-bad/10 hover:text-bad">Hapus Semua Data</button>

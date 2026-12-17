@@ -101,13 +101,24 @@ export function canAutoCheck(
   return elapsed >= cooldownMs;
 }
 
-/** Mengubah changelog (satu baris per poin) menjadi daftar poin bersih (maks. 12). */
+function isTechnicalChangelogLine(line: string): boolean {
+  if (/^(feat|fix|chore|refactor|docs|test|build|ci|perf|style)(\([^)]+\))?!?:\s/i.test(line)) return true;
+  if (/\([0-9a-f]{7,40}\)\s*$/i.test(line)) return true;
+  if (/^[0-9a-f]{7,40}$/i.test(line)) return true;
+  if (/^merge\s/i.test(line)) return true;
+  return false;
+}
+
+/** Mengubah changelog menjadi daftar poin singkat ramah pengguna (maks. 3). */
 export function normalizeChangelog(changelog: string): string[] {
-  return changelog
+  const lines = changelog
     .split(/\r?\n/)
-    .map((line) => line.replace(/^\s*[-*•]\s*/, '').trim())
+    .map((line) => line.replace(/^\s*[-*\u2022]\s*/, '').trim())
     .filter((line) => line.length > 0)
-    .slice(0, 12);
+    .filter((line) => !isTechnicalChangelogLine(line))
+    .map((line) => line.replace(/\s*\([0-9a-f]{7,40}\)\s*$/i, '').trim())
+    .filter((line) => line.length > 0);
+  return lines.slice(0, 3);
 }
 
 /** URL sibling `latest.apk` relatif terhadap URL `latest.json`. */

@@ -19,7 +19,7 @@ function releaseDate(iso: string): string | null {
 
 /**
  * Dialog/banner pembaruan global: changelog, unduh dengan progress 0-100%,
- * verifikasi SHA-256 (native), lalu buka installer Android via FileProvider.
+ * lalu buka installer Android.
  */
 export default function UpdaterDialog() {
   const {
@@ -107,7 +107,7 @@ export default function UpdaterDialog() {
             {formatBytes(manifest.apk_size_bytes)}
           </span>
           <span className="tnum inline-flex items-center gap-1 rounded-full bg-panel2 px-2.5 py-0.5 font-semibold text-muted">
-            <ShieldIcon size={11} /> Checksum SHA-256
+            <ShieldIcon size={11} /> Terverifikasi aman
           </span>
           {info && (
             <span className="tnum rounded-full bg-panel2 px-2.5 py-0.5 font-semibold text-muted">
@@ -149,7 +149,7 @@ export default function UpdaterDialog() {
           <div className="mt-4" aria-live="polite">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-xs font-semibold text-ink">
-                {pct >= 100 ? 'Memverifikasi SHA-256 & membuka installer…' : 'Mengunduh latest.apk…'}
+                {pct >= 100 ? 'Memverifikasi dan membuka installer...' : 'Mengunduh pembaruan...'}
               </span>
               <span className="tnum text-sm font-extrabold text-accent-strong">{pct}%</span>
             </div>

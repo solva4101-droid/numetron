@@ -208,7 +208,7 @@ export interface DigitBaseline {
   medianMs: number;
 }
 
-/** Baseline median thinking time per panjang digit jawaban (kunci: "1", "2", …). */
+/** Baseline median thinking time per panjang digit jawaban (kunci: "1", "2", ...). */
 export type DigitBaselineMap = Record<string, DigitBaseline>;
 
 export interface SessionMetrics {

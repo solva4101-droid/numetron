@@ -146,3 +146,23 @@ export function groupSessionsByConfig(
 export function topWeakTags(tagStats: WeaknessTagStats[], limit = 5): WeaknessTagStats[] {
   return rankWeakTags(tagStats, { limit }).filter((s) => s.weaknessScore > 0);
 }
+
+
+/** Kalimat perbandingan ramah pengguna antara sesi sekarang dan sesi sebelumnya. */
+export function compareWithPrevious(
+  current: { accuracy: number; medianTimeMs: number; correctCount: number; gameMode?: 'questions' | 'time' },
+  previous: { accuracy: number; medianTimeMs: number; correctCount: number } | null | undefined,
+): string | null {
+  if (!previous) return null;
+  if (current.gameMode === 'time') {
+    const diff = current.correctCount - previous.correctCount;
+    if (diff > 0) return `+${diff} soal benar lebih banyak dari sesi sebelumnya!`;
+    if (diff < 0) return `${Math.abs(diff)} soal benar lebih sedikit dari sesi sebelumnya.`;
+    return 'Jumlah soal benar sama dengan sesi sebelumnya.';
+  }
+  const diffMs = previous.medianTimeMs - current.medianTimeMs;
+  const diffSec = (Math.abs(diffMs) / 1000).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  if (diffMs > 50) return `Lebih cepat ${diffSec} detik dari sesi sebelumnya!`;
+  if (diffMs < -50) return `Lebih lambat ${diffSec} detik dari sesi sebelumnya.`;
+  return 'Kecepatanmu hampir sama dengan sesi sebelumnya.';
+}

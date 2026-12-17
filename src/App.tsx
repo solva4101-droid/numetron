@@ -20,7 +20,7 @@ import {
 import { checkPersonalBest, makeSessionId } from './engine/statsCalculator';
 import { describeTags } from './lib/tags';
 import { setHapticsAllowed } from './lib/native';
-import { getSettings, loadSnapshot, saveSessionResult } from './db/repo';
+import { getSettings, loadSnapshot, saveSessionResult, renameSession, deleteSession, deleteSessions } from './db/repo';
 import { getDb } from './db/db';
 import { ThemeProvider } from './theme';
 import { UpdateProvider } from './update/UpdateProvider';
@@ -171,6 +171,7 @@ function AppRouter() {
   const [arenaKey, setArenaKey] = useState(0);
   const [snapshot, setSnapshot] = useState<HistorySnapshot>(EMPTY_SNAPSHOT);
   const [ready, setReady] = useState(false);
+  const [appSettings, setAppSettings] = useState<import('./types').AppSettings | null>(null);
 
   const { dialogOpen, closeDialog } = useUpdater();
 
@@ -183,6 +184,7 @@ function AppRouter() {
       const s = await getSettings();
       setHapticsAllowed(s.hapticsEnabled);
       setSoundEnabled(s.soundEnabled ?? true);
+      setAppSettings(s);
     } catch {
       /* pengaturan belum bisa dibaca, pakai default */
     }
@@ -316,13 +318,45 @@ function AppRouter() {
   );
 
   const handleOpenHistory = useCallback(() => setScreen('history'), []);
-  const handleOpenSettings = useCallback(() => setScreen('settings'), []);
   const handleBackHome = useCallback(() => setScreen('home'), []);
 
   const handleDataChanged = useCallback(async () => {
     await refreshSnapshot();
     await syncPreferences();
   }, [refreshSnapshot, syncPreferences]);
+
+  const handleRenameSession = useCallback(async (id: string, name: string) => {
+    try {
+      await renameSession(id, name, getDb());
+      await refreshSnapshot();
+    } catch (err) {
+      console.warn('[numetron] gagal mengganti nama sesi', err);
+    }
+  }, [refreshSnapshot]);
+
+  const handleDeleteSession = useCallback(async (id: string) => {
+    try {
+      const snap = await deleteSession(id, getDb());
+      tagStatsRef.current = snap.tagStats;
+      bestsRef.current = snap.bests;
+      setSnapshot(snap);
+    } catch (err) {
+      console.warn('[numetron] gagal menghapus sesi', err);
+      await refreshSnapshot();
+    }
+  }, [refreshSnapshot]);
+
+  const handleDeleteSessions = useCallback(async (ids: string[]) => {
+    try {
+      const snap = await deleteSessions(ids, getDb());
+      tagStatsRef.current = snap.tagStats;
+      bestsRef.current = snap.bests;
+      setSnapshot(snap);
+    } catch (err) {
+      console.warn('[numetron] gagal menghapus sesi', err);
+      await refreshSnapshot();
+    }
+  }, [refreshSnapshot]);
 
   // Handler tombol Back hardware Android untuk layar non-arena.
   useEffect(() => {
@@ -360,7 +394,7 @@ function AppRouter() {
           <div className="grid h-12 w-12 animate-pulse place-items-center rounded-2xl bg-accent text-accent-ink">
             <LogoGlyph className="h-7 w-7" />
           </div>
-          <p className="text-xs font-semibold">Memuat data lokal…</p>
+          <p className="text-xs font-semibold">Memuat data lokal...</p>
         </div>
       </div>
     );
@@ -371,6 +405,7 @@ function AppRouter() {
       <TestArenaPage
         key={arenaKey}
         config={config}
+        appSettings={appSettings}
         onFinish={handleFinish}
         onExit={handleExit}
       />
@@ -407,8 +442,10 @@ function AppRouter() {
         <HistoryPage
           snapshot={snapshot}
           onBack={handleBackHome}
-          onOpenSettings={handleOpenSettings}
           onDrill={handleGlobalDrill}
+          onRenameSession={handleRenameSession}
+          onDeleteSession={handleDeleteSession}
+          onDeleteSessions={handleDeleteSessions}
         />
       ) : screen === 'settings' ? (
         <SettingsPage onBack={handleBackHome} onDataChanged={handleDataChanged} />

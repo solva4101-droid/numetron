@@ -43,7 +43,7 @@ function deltaTone(delta: number, noise: number): string {
 }
 
 /**
- * Indikator progres sesi "Perkuat Bagian Ini": membandingkan median thinking time &
+ * Indikator progres sesi "Perkuat Bagian Ini": membandingkan waktu tengah thinking time &
  * akurasi sebelum vs sesudah pada pola fokus (FR-5).
  */
 export default function DrillProgressCard({ progress }: DrillProgressCardProps) {
@@ -67,11 +67,11 @@ export default function DrillProgressCard({ progress }: DrillProgressCardProps) 
 
   let headline: string;
   if (!baseline) {
-    headline = `Sesi drill selesai: median ${afterTime} dtk · akurasi ${afterAcc} untuk ${label}.`;
+    headline = `Sesi drill selesai: waktu tengah ${afterTime} dtk · akurasi ${afterAcc} untuk ${label}.`;
   } else if (verdict === 'improved') {
     headline = timeDeltaShown
       ? `${label} membaik dari ${beforeTime} dtk → ${afterTime} dtk`
-      : `${label} makin akurat: ${beforeAcc} → ${afterAcc} (median ${afterTime} dtk)`;
+      : `${label} makin akurat: ${beforeAcc} → ${afterAcc} (waktu tengah ${afterTime} dtk)`;
   } else if (verdict === 'declined') {
     headline = timeDeltaShown
       ? `${label} belum membaik: ${beforeTime} dtk → ${afterTime} dtk`
@@ -123,7 +123,7 @@ export default function DrillProgressCard({ progress }: DrillProgressCardProps) 
         {/* Median thinking time */}
         <div className="rounded-2xl border border-line bg-panel2/60 p-3">
           <p className="text-[10px] leading-tight font-bold tracking-[0.12em] text-muted uppercase">
-            Median berpikir
+            Waktu berpikir
           </p>
           <p className="tnum mt-1.5 flex flex-wrap items-baseline gap-1 text-xs text-muted">
             {baseline ? (
@@ -184,8 +184,8 @@ export default function DrillProgressCard({ progress }: DrillProgressCardProps) 
       <p className="mt-2.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted">
         <InfoIcon size={13} className="mt-0.5 shrink-0" />
         <span>
-          Dihitung dari {progress.sampleAfter} soal yang menyentuh pola fokus di sesi drill ini
-          (median tanpa outlier)
+          Dihitung dari {progress.sampleAfter} soal fokus di sesi latihan ini
+         
           {baseline
             ? `, dibandingkan ${progress.sampleBefore} sampel sebelum latihan.`
             : '. Baseline sebelum belum tersedia; selesaikan sesi reguler untuk membandingkan.'}

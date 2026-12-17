@@ -2,15 +2,14 @@ import { useEffect, useState } from 'react';
 
 interface CountdownOverlayProps {
   totalQuestions: number;
-  /** Dipanggil sekali setelah hitungan 3-2-1 (dan "GO") selesai. */
+  subtitle?: string;
   onComplete: () => void;
 }
 
 const STEP_MS = 800;
 const GO_MS = 420;
 
-/** Layar persiapan 3 - 2 - 1 sebelum soal pertama muncul (agar waktu soal #1 tidak bias). */
-export function CountdownOverlay({ totalQuestions, onComplete }: CountdownOverlayProps) {
+export function CountdownOverlay({ totalQuestions, subtitle, onComplete }: CountdownOverlayProps) {
   const [count, setCount] = useState(3);
 
   useEffect(() => {
@@ -24,11 +23,13 @@ export function CountdownOverlay({ totalQuestions, onComplete }: CountdownOverla
     return () => window.clearTimeout(timer);
   }, [count, onComplete]);
 
+  const label = subtitle ?? `${totalQuestions} soal - fokus mulai sekarang`;
+
   return (
     <div className="safe-top safe-bottom flex flex-1 flex-col items-center justify-center px-6 text-center">
       <p className="field-label">Bersiap</p>
       <h2 className="mt-2 text-2xl font-bold tracking-tight text-ink">
-        {totalQuestions} soal · fokus mulai sekarang
+        {label}
       </h2>
 
       <div className="relative mt-10 grid h-44 w-44 place-items-center rounded-full border border-line bg-panel shadow-sm sm:h-52 sm:w-52">
@@ -44,7 +45,7 @@ export function CountdownOverlay({ totalQuestions, onComplete }: CountdownOverla
       </div>
 
       <p className="mt-10 max-w-xs text-sm leading-relaxed text-muted">
-        Soal pertama muncul setelah hitungan selesai. Tidak ada auto-submit - tekan{' '}
+        Soal pertama muncul setelah hitungan selesai. Tekan{' '}
         <span className="font-semibold text-ink">OK</span> untuk mengunci jawaban.
       </p>
     </div>

@@ -1,43 +1,50 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
-import type { AttemptDraft, GeneratedQuestion, SessionConfig, SessionRun } from '../types';
-import { formatQuestion, generateDrillQuestions, generateSession } from '../engine/questionGenerator';
+import type { AppSettings, AttemptDraft, GeneratedQuestion, SessionConfig, SessionRun } from '../types';
+import { formatQuestion, generateDrillQuestions, generateQuestion, generateSession } from '../engine/questionGenerator';
 import { needsMinusButton } from '../engine/config';
 import { formatClock } from '../lib/format';
 import { cn } from '../lib/cn';
 import { Numpad } from '../components/Numpad';
 import { CountdownOverlay } from '../components/CountdownOverlay';
 import { PauseOverlay, type PauseReason } from '../components/PauseOverlay';
-import { ClockIcon, LockIcon, PauseIcon, XIcon } from '../components/icons';
+import { ClockIcon, FlameIcon, LockIcon, PauseIcon, XIcon } from '../components/icons';
+import { playCorrect, playFanfare, playTap, playTick, playWrong } from '../lib/sound';
+import { DEFAULT_ARENA_LAYOUT } from '../types';
 
 type Phase = 'countdown' | 'running' | 'paused' | 'finished';
 
 const MAX_INPUT_DIGITS = 6;
-/** Durasi kilatan Instant Flash (ms). */
 const FLASH_MS = 160;
+const EXTEND_BATCH = 30;
 
 interface TestArenaPageProps {
   config: SessionConfig;
+  appSettings?: AppSettings | null;
   onFinish: (run: SessionRun) => void;
   onExit: () => void;
 }
 
-/**
- * Arena tes mobile-first:
- * - Countdown 3-2-1 → 1 soal per layar, timer sesi, progress bar.
- * - Numpad thumb-friendly + keyboard fisik; tidak ada auto-submit.
- * - Pause anti-cheat (manual, auto saat app ke background, tombol Back).
- */
-export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPageProps) {
-  const [questions] = useState<GeneratedQuestion[]>(() =>
+export default function TestArenaPage({ config, appSettings, onFinish, onExit }: TestArenaPageProps) {
+  const isTimeMode = (config.gameMode ?? 'questions') === 'time';
+  const durationMs = Math.max(10, config.durationSeconds ?? 60) * 1000;
+  const layout =
+    (appSettings?.arenaLayouts?.[appSettings?.arenaLayoutSlot ?? 1] ?? DEFAULT_ARENA_LAYOUT) as {
+      submitPosition: 'top' | 'bottom';
+      keypadSize: 'normal' | 'big' | 'xl';
+    };
+
+  const [questions, setQuestions] = useState<GeneratedQuestion[]>(() =>
     config.isWeaknessDrill && config.targetTags && config.targetTags.length > 0
       ? generateDrillQuestions(config, config.targetTags)
       : generateSession(config),
   );
-  const total = questions.length;
+  const questionsRef = useRef<GeneratedQuestion[]>(questions);
+  useEffect(() => {
+    questionsRef.current = questions;
+  }, [questions]);
 
-  // ------------------------------------------------------------------ state
   const [phase, setPhase] = useState<Phase>('countdown');
   const phaseRef = useRef<Phase>('countdown');
   const [pauseReason, setPauseReason] = useState<PauseReason>('manual');
@@ -48,8 +55,11 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
   const [flash, setFlash] = useState<'good' | 'bad' | null>(null);
   const lockedRef = useRef(false);
   const [elapsed, setElapsed] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const comboRef = useRef(0);
+  const [correctCount, setCorrectCount] = useState(0);
+  const lastTickSecondRef = useRef<number>(-1);
 
-  // ------------------------------------------------------- timer / attempts
   const attemptsRef = useRef<AttemptDraft[]>([]);
   const questionStartRef = useRef(0);
   const firstDigitAtRef = useRef<number | null>(null);
@@ -80,7 +90,6 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
     backspaceRef.current = 0;
   }, []);
 
-  // ------------------------------------------------------------- transitions
   const handleCountdownDone = useCallback(() => {
     if (phaseRef.current !== 'countdown') return;
     const now = performance.now();
@@ -98,22 +107,54 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
     const now = performance.now();
     const elapsedTotal =
       elapsedAccumRef.current + (phaseRef.current === 'running' ? now - runStartRef.current : 0);
+    const capped = isTimeMode ? Math.min(elapsedTotal, durationMs) : elapsedTotal;
     changePhase('finished');
+    playFanfare();
     const run: SessionRun = {
       config,
       attempts: attemptsRef.current.slice(),
-      totalTimeMs: Math.max(0, Math.round(elapsedTotal)),
+      totalTimeMs: Math.max(0, Math.round(capped)),
       startedAt: startedAtRef.current || Date.now(),
       finishedAt: Date.now(),
     };
     onFinish(run);
-  }, [changePhase, config, onFinish]);
+  }, [changePhase, config, durationMs, isTimeMode, onFinish]);
+
+  const extendQuestionsIfNeeded = useCallback(
+    (nextIndex: number) => {
+      if (!isTimeMode) return;
+      const q = questionsRef.current;
+      if (nextIndex < q.length - 5) return;
+      const extra: GeneratedQuestion[] = [];
+      const recent = new Set(q.slice(-30).map((x) => x.signature));
+      let guard = 0;
+      while (extra.length < EXTEND_BATCH && guard < EXTEND_BATCH * 20) {
+        guard++;
+        const cand = generateQuestion(config);
+        if (recent.has(cand.signature)) continue;
+        recent.add(cand.signature);
+        extra.push(cand);
+      }
+      if (extra.length > 0) {
+        const merged = [...q, ...extra];
+        questionsRef.current = merged;
+        setQuestions(merged);
+      }
+    },
+    [config, isTimeMode],
+  );
 
   const advance = useCallback(() => {
     lockedRef.current = false;
     flashTimerRef.current = null;
     const next = indexRef.current + 1;
     resetInput();
+    extendQuestionsIfNeeded(next);
+    const total = questionsRef.current.length;
+    if (!isTimeMode && next >= total) {
+      finishSession();
+      return;
+    }
     if (next >= total) {
       finishSession();
       return;
@@ -121,14 +162,12 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
     indexRef.current = next;
     setIndex(next);
     setFlash(null);
-    // Jika sedang dijeda (mis. kilatan bertepatan dengan app ke background),
-    // timer soal baru dimulai saat pengguna menekan Lanjutkan.
     if (phaseRef.current === 'running') {
       questionStartRef.current = performance.now();
     } else {
       questionStartRef.current = 0;
     }
-  }, [finishSession, resetInput, total]);
+  }, [extendQuestionsIfNeeded, finishSession, isTimeMode, resetInput]);
 
   const submit = useCallback(() => {
     if (phaseRef.current !== 'running' || lockedRef.current) return;
@@ -137,20 +176,21 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
     const value = Number(raw);
     if (!Number.isFinite(value)) return;
 
-    const q = questions[indexRef.current];
+    const q = questionsRef.current[indexRef.current];
+    if (!q) return;
     const now = performance.now();
-    const start = questionStartRef.current;
+    const start = questionStartRef.current || now;
     const first = firstDigitAtRef.current;
     const totalMs = Math.max(0, now - start);
-    // Thinking Time = soal tampil → digit pertama. Jika tidak ada digit (mustahil saat valid), pakai total.
     const thinking = first !== null ? Math.max(0, first - start) : totalMs;
     const typing = first !== null ? Math.max(0, now - first) : 0;
+    const isCorrect = value === q.answer;
 
     const attempt: AttemptDraft = {
       questionText: q.text,
       correctAnswer: q.answer,
       userAnswer: value,
-      isCorrect: value === q.answer,
+      isCorrect,
       thinkingTimeMs: Math.round(thinking),
       typingTimeMs: Math.round(typing),
       totalTimeMs: Math.round(totalMs),
@@ -159,16 +199,28 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
     };
     attemptsRef.current.push(attempt);
 
+    if (isCorrect) {
+      const nextCombo = comboRef.current + 1;
+      comboRef.current = nextCombo;
+      setCombo(nextCombo);
+      setCorrectCount((c) => c + 1);
+      playCorrect(nextCombo);
+    } else {
+      comboRef.current = 0;
+      setCombo(0);
+      playWrong();
+    }
+
     if (config.feedbackMode === 'instant') {
       lockedRef.current = true;
-      setFlash(attempt.isCorrect ? 'good' : 'bad');
+      setFlash(isCorrect ? 'good' : 'bad');
       flashTimerRef.current = window.setTimeout(() => {
         advance();
       }, FLASH_MS);
     } else {
       advance();
     }
-  }, [advance, config.feedbackMode, questions]);
+  }, [advance, config.feedbackMode]);
 
   const pause = useCallback(
     (reason: PauseReason) => {
@@ -188,7 +240,6 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
     const now = performance.now();
     const shift = now - pausedAtRef.current;
     if (questionStartRef.current > 0) {
-      // Geser titik awal soal agar durasi jeda tidak dihitung sebagai waktu berpikir.
       questionStartRef.current += shift;
       if (firstDigitAtRef.current !== null) firstDigitAtRef.current += shift;
     } else {
@@ -198,21 +249,19 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
     changePhase('running');
   }, [changePhase]);
 
-  // ------------------------------------------------------------ input events
   const pressDigit = useCallback(
     (d: string) => {
       if (phaseRef.current !== 'running' || lockedRef.current) return;
       const cur = inputRef.current;
       const digits = cur.startsWith('-') ? cur.slice(1) : cur;
       if (digits.length >= MAX_INPUT_DIGITS) return;
-
       let next: string;
       if (cur === '0') next = d;
       else if (cur === '-0') next = '-' + d;
       else next = cur + d;
-
       setInputBoth(next);
       if (firstDigitAtRef.current === null) firstDigitAtRef.current = performance.now();
+      playTap();
     },
     [setInputBoth],
   );
@@ -223,6 +272,7 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
     if (cur === '') return;
     setInputBoth(cur.slice(0, -1));
     backspaceRef.current += 1;
+    playTap();
   }, [setInputBoth]);
 
   const clearInput = useCallback(() => {
@@ -230,6 +280,7 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
     if (inputRef.current === '') return;
     setInputBoth('');
     backspaceRef.current += 1;
+    playTap();
   }, [setInputBoth]);
 
   const toggleSign = useCallback(() => {
@@ -237,25 +288,36 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
     if (!allowNegative) return;
     const cur = inputRef.current;
     setInputBoth(cur.startsWith('-') ? cur.slice(1) : '-' + cur);
+    playTap();
   }, [allowNegative, setInputBoth]);
 
-  // ------------------------------------------------------------------ effects
-  // Timer tampilan sesi (100 ms); total presisi dihitung dari ref saat selesai.
   useEffect(() => {
     if (phase !== 'running') return;
     const id = window.setInterval(() => {
-      setElapsed(elapsedAccumRef.current + (performance.now() - runStartRef.current));
+      const nowElapsed = elapsedAccumRef.current + (performance.now() - runStartRef.current);
+      setElapsed(nowElapsed);
+      if (isTimeMode) {
+        const remaining = Math.max(0, durationMs - nowElapsed);
+        const sec = Math.ceil(remaining / 1000);
+        if (remaining <= 0) {
+          window.clearInterval(id);
+          finishSession();
+          return;
+        }
+        if (sec <= 10 && sec > 0 && lastTickSecondRef.current !== sec) {
+          lastTickSecondRef.current = sec;
+          playTick();
+        }
+      }
     }, 100);
     return () => window.clearInterval(id);
-  }, [phase]);
+  }, [phase, isTimeMode, durationMs, finishSession]);
 
-  // Keyboard fisik penuh: 0-9, '-', Backspace, Delete/Esc (clear), Enter (OK).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const current = phaseRef.current;
       if (current === 'countdown' || current === 'finished') return;
-
       if (e.key === 'Escape') {
         if (current === 'paused') {
           e.preventDefault();
@@ -267,7 +329,6 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
         return;
       }
       if (current !== 'running') return;
-
       if (e.key.length === 1 && e.key >= '0' && e.key <= '9') {
         e.preventDefault();
         pressDigit(e.key);
@@ -297,7 +358,6 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
-  // Auto-pause: aplikasi ke background / layar terkunci (web: visibilitychange).
   useEffect(() => {
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') pause('auto');
@@ -306,7 +366,6 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [pause]);
 
-  // Auto-pause native Android (Capacitor App): onPause Activity / aplikasi ke background.
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     let disposed = false;
@@ -318,14 +377,13 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
         if (disposed) void h.remove();
         else handle = h;
       })
-      .catch((err) => console.warn('[numetron] gagal mendaftarkan appStateChange', err));
+      .catch(() => {});
     return () => {
       disposed = true;
       if (handle) void handle.remove().catch(() => {});
     };
   }, [pause]);
 
-  // Tombol Back hardware Android saat di arena: jeda dengan konfirmasi (tidak keluar mendadak).
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     let disposed = false;
@@ -338,27 +396,26 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
         if (disposed) void h.remove();
         else handle = h;
       })
-      .catch((err) => console.warn('[numetron] gagal mendaftarkan backButton', err));
+      .catch(() => {});
     return () => {
       disposed = true;
       if (handle) void handle.remove().catch(() => {});
     };
   }, [pause, resume]);
 
-  // Tombol Back (browser/WebView non-native): di tengah tes → konfirmasi jeda/keluar.
   useEffect(() => {
     if (Capacitor.isNativePlatform()) return;
     try {
       window.history.pushState({ numetronArena: true }, '');
     } catch {
-      /* history tidak tersedia */
+      /* ignore */
     }
     const onPopState = () => {
       if (phaseRef.current === 'finished') return;
       try {
         window.history.pushState({ numetronArena: true }, '');
       } catch {
-        /* abaikan */
+        /* ignore */
       }
       if (phaseRef.current === 'running') pause('back');
       else if (phaseRef.current === 'paused') resume();
@@ -367,7 +424,6 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
     return () => window.removeEventListener('popstate', onPopState);
   }, [pause, resume]);
 
-  // Peringatan sebelum menutup / reload saat sesi berlangsung.
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       if (phaseRef.current === 'running' || phaseRef.current === 'paused') {
@@ -379,7 +435,6 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, []);
 
-  // Bersihkan timer kilatan saat unmount.
   useEffect(
     () => () => {
       if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
@@ -387,18 +442,25 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
     [],
   );
 
-  // ------------------------------------------------------------------ render
   const paused = phase === 'paused';
   const showCountdown = phase === 'countdown';
+  const total = questions.length;
   const current = questions[Math.min(index, total - 1)];
   const locked = phase !== 'running' || flash !== null;
   const isNegative = input.startsWith('-');
-  const progressPct = total > 0 ? (Math.min(index, total) / total) * 100 : 0;
+  const remainingMs = isTimeMode ? Math.max(0, durationMs - elapsed) : 0;
+  const remainingSec = Math.ceil(remainingMs / 1000);
+  const progressPct = isTimeMode
+    ? (remainingMs / durationMs) * 100
+    : total > 0
+      ? (Math.min(index, total) / total) * 100
+      : 0;
+  const timerDanger = isTimeMode && remainingSec <= 10 && phase === 'running';
 
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden bg-app text-ink">
       {showCountdown ? (
-        <CountdownOverlay totalQuestions={total} onComplete={handleCountdownDone} />
+        <CountdownOverlay totalQuestions={isTimeMode ? Math.max(1, Math.round(durationMs / 1000)) : total} subtitle={isTimeMode ? `Mode waktu ${Math.round(durationMs / 60000)} menit - fokus mulai sekarang` : undefined} onComplete={handleCountdownDone} />
       ) : (
         <>
           <header className="safe-top mx-auto w-full max-w-md px-4">
@@ -407,31 +469,45 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
                 <button
                   type="button"
                   onClick={() => pause('back')}
-                  aria-label="Jeda atau keluar dari tes"
+                  aria-label="Jeda atau keluar dari latihan"
                   className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-panel text-muted transition active:scale-95 hover:text-ink"
                 >
                   <XIcon size={18} />
                 </button>
                 <div className="min-w-0">
-                  <p className="text-sm leading-tight font-bold tracking-tight text-ink">
-                    Soal <span className="tnum text-accent-strong">{Math.min(index + 1, total)}</span>{' '}
-                    <span className="tnum font-medium text-muted">/ {total}</span>
-                  </p>
-                  <p className="max-w-[9rem] truncate text-[11px] leading-tight text-muted sm:max-w-[12rem]">
-                    {config.label}
-                  </p>
+                  {isTimeMode ? (
+                    <>
+                      <p className="text-sm leading-tight font-bold tracking-tight text-ink">
+                        <span className="tnum text-accent-strong">{correctCount}</span>{' '}
+                        <span className="font-medium text-muted">Benar</span>
+                      </p>
+                      <p className="max-w-[9rem] truncate text-[11px] leading-tight text-muted sm:max-w-[12rem]">
+                        {config.label}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm leading-tight font-bold tracking-tight text-ink">
+                        Soal <span className="tnum text-accent-strong">{Math.min(index + 1, total)}</span>{' '}
+                        <span className="tnum font-medium text-muted">/ {total}</span>
+                      </p>
+                      <p className="max-w-[9rem] truncate text-[11px] leading-tight text-muted sm:max-w-[12rem]">
+                        {config.label}
+                      </p>
+                    </>
+                  )}
                 </div>
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
-                <span className="tnum inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-panel px-3 text-sm font-semibold text-ink">
-                  <ClockIcon size={14} className="text-muted" />
-                  {formatClock(elapsed)}
+                <span className={cn('tnum inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold', timerDanger ? 'border-bad/40 bg-bad/10 text-bad animate-pulse' : 'border-line bg-panel text-ink')}>
+                  <ClockIcon size={14} className={timerDanger ? 'text-bad' : 'text-muted'} />
+                  {formatClock(isTimeMode ? remainingMs : elapsed)}
                 </span>
                 <button
                   type="button"
                   onClick={() => pause('manual')}
-                  aria-label="Jeda tes"
+                  aria-label="Jeda"
                   disabled={paused}
                   className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-panel text-ink transition active:scale-95 disabled:opacity-40"
                 >
@@ -443,14 +519,14 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
             <div
               className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-line"
               role="progressbar"
-              aria-label="Progres soal"
+              aria-label="Progres"
               aria-valuemin={0}
-              aria-valuemax={total}
-              aria-valuenow={Math.min(index, total)}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(progressPct)}
             >
               <div
-                className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out"
-                style={{ width: `${progressPct}%` }}
+                className={cn('h-full rounded-full transition-[width] duration-200 ease-linear', timerDanger ? 'bg-bad' : 'bg-accent')}
+                style={{ width: `${Math.max(0, Math.min(100, progressPct))}%` }}
               />
             </div>
           </header>
@@ -465,12 +541,14 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
               </div>
             ) : (
               <div key={index} className="animate-pop flex w-full flex-col items-center">
+                {combo >= 2 && config.feedbackMode === 'instant' && (
+                  <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-streak/15 px-3 py-1 text-xs font-bold text-streak">
+                    <FlameIcon size={14} /> {combo}x Beruntun
+                  </div>
+                )}
                 <p className="field-label">Hitung cepat</p>
-                <div
-                  className="tnum mt-3 text-center text-[2.75rem] leading-none font-extrabold tracking-tight text-ink sm:text-6xl"
-                  aria-live="polite"
-                >
-                  {formatQuestion(current.text)} <span className="text-muted">=</span>
+                <div className="tnum mt-3 text-center text-[2.75rem] leading-none font-extrabold tracking-tight text-ink sm:text-6xl" aria-live="polite">
+                  {formatQuestion(current?.text ?? '')} <span className="text-muted">=</span>
                 </div>
 
                 <div
@@ -482,26 +560,16 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
                   )}
                 >
                   <p className="field-label">Jawabanmu</p>
-                  <p
-                    className={cn(
-                      'tnum mt-0.5 text-4xl leading-tight font-extrabold',
-                      input === '' ? 'text-muted/40' : 'text-ink',
-                    )}
-                  >
-                    {input === '' ? '-' : input.replace('-', '−')}
-                    {input !== '' && (
-                      <span
-                        className="ml-0.5 inline-block h-7 w-0.5 animate-pulse bg-accent align-middle"
-                        aria-hidden="true"
-                      />
-                    )}
+                  <p className={cn('tnum mt-0.5 text-4xl leading-tight font-extrabold', input === '' ? 'text-muted/40' : 'text-ink')}>
+                    {input === '' ? '-' : input}
+                    {input !== '' && <span className="ml-0.5 inline-block h-7 w-0.5 animate-pulse bg-accent align-middle" aria-hidden="true" />}
                   </p>
                 </div>
 
                 <p className="mt-5 text-center text-xs leading-relaxed text-muted">
                   {config.feedbackMode === 'instant'
-                    ? 'Kilatan hijau / merah muncul setiap jawaban dikunci.'
-                    : 'Mode ujian - umpan balik di akhir sesi.'}
+                    ? 'Jawaban langsung dicek saat kamu tekan OK.'
+                    : 'Mode ujian, hasil dilihat di akhir sesi.'}
                 </p>
               </div>
             )}
@@ -514,15 +582,14 @@ export default function TestArenaPage({ config, onFinish, onExit }: TestArenaPag
                 negativeActive={isNegative}
                 canSubmit={input !== '' && input !== '-'}
                 disabled={locked || paused}
+                keypadSize={layout.keypadSize}
+                submitPosition={layout.submitPosition}
                 onDigit={pressDigit}
                 onBackspace={backspace}
                 onClear={clearInput}
                 onToggleSign={toggleSign}
                 onSubmit={submit}
               />
-              <p className="mt-2 hidden text-center text-[11px] text-muted sm:block">
-                Keyboard: 0-9 · − · Backspace · Esc (hapus) · Enter (OK)
-              </p>
             </div>
           </footer>
         </>

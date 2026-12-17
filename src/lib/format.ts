@@ -18,7 +18,7 @@ export function formatSeconds(ms: number, digits = 1): string {
 /** Format angka jawaban dengan tanda minus tampilan. */
 export function formatAnswer(value: number | null | undefined): string {
   if (value === null || value === undefined) return '-';
-  return String(value).replace('-', '−');
+  return String(value).replace('-', '-');
 }
 
 /** Format persentase bulat. */

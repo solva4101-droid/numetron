@@ -103,8 +103,8 @@ export default function WeaknessHeatmap({ cells }: { cells: MulCellStats[] }) {
       >
         {!selectedKey && (
           <p className="text-[11px] leading-relaxed text-muted">
-            Ketuk salah satu sel untuk melihat detail pola (jumlah soal, kesalahan, median waktu,
-            dan skornya).
+            Ketuk salah satu sel untuk melihat detailnya (jumlah soal, salah, waktu tengah,
+            dan nilainya).
           </p>
         )}
         {selectedKey && !selectedCell && (
@@ -137,7 +137,7 @@ export default function WeaknessHeatmap({ cells }: { cells: MulCellStats[] }) {
               <span className={selectedCell.wrongCount > 0 ? 'font-semibold text-bad' : ''}>
                 {selectedCell.wrongCount} salah
               </span>{' '}
-              · median berpikir {formatSeconds(selectedCell.medianThinkingMs)} dtk
+              · waktu tengah {formatSeconds(selectedCell.medianThinkingMs)} dtk
               {selectedCell.outlierCount > 0 && ` · ${selectedCell.outlierCount} outlier`}
             </p>
           </div>
@@ -163,7 +163,7 @@ export default function WeaknessHeatmap({ cells }: { cells: MulCellStats[] }) {
         </span>
       </div>
       <p className="mt-1.5 text-[11px] leading-snug text-muted">
-        Skor 0-100 membandingkan median berpikir sel dengan baseline panjang digit jawaban yang
+        Skor 0-100 membandingkan waktu tengah sel dengan baseline panjang digit jawaban yang
         sama, ditambah rasio kesalahan. Sel simetris (a × b = b × a).
       </p>
     </div>

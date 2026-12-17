@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Latar belakang splash dan tema gelap Numetron (sama dengan app-bg mode gelap). -->
+    <color name="splash_background">#0B1015</color>
+</resources>

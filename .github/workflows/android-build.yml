@@ -1,0 +1,179 @@
+name: Android Release Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      enable_self_update:
+        description: 'Sertakan self-update (REQUEST_INSTALL_PACKAGES + cek update)'
+        required: false
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build APK & Publish Release
+    runs-on: ubuntu-latest
+    env:
+      ENABLE_SELF_UPDATE: ${{ inputs.enable_self_update || vars.ENABLE_SELF_UPDATE || 'true' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-37" > /dev/null
+          sdkmanager "build-tools;37.0.0" > /dev/null 2>&1 || true
+          echo "ANDROID_HOME=${ANDROID_HOME}"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests (Vitest)
+        run: npm test
+
+      - name: Read version & build metadata
+        run: |
+          VERSION_NAME="$(node -p "require('./package.json').version")"
+          VERSION_CODE="$((10000 + GITHUB_RUN_NUMBER))"
+          {
+            echo "VERSION_NAME=${VERSION_NAME}"
+            echo "VERSION_CODE=${VERSION_CODE}"
+          } >> "$GITHUB_ENV"
+          echo "Release v${VERSION_NAME} (build ${VERSION_CODE}) · ENABLE_SELF_UPDATE=${ENABLE_SELF_UPDATE}"
+
+      - name: Build web app
+        env:
+          VITE_GITHUB_REPO: ${{ github.repository }}
+          VITE_ENABLE_SELF_UPDATE: ${{ env.ENABLE_SELF_UPDATE }}
+        run: npm run build
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+
+      - name: Prepare release signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          KEYSTORE_DIR="${RUNNER_TEMP}/numetron-signing"
+          mkdir -p "$KEYSTORE_DIR"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_DIR/release.keystore"
+            cat > android/keystore.properties <<EOF
+          storeFile=$KEYSTORE_DIR/release.keystore
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          EOF
+            echo "Keystore rilis dari GitHub Secrets berhasil disiapkan."
+          else
+            echo "::warning::Secret ANDROID_KEYSTORE_BASE64 belum diisi — release APK akan memakai debug signing (self-update tidak bisa menimpa build lain)."
+          fi
+
+      - name: Build release APK
+        working-directory: android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.daemon=false
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace \
+            -PNUMETRON_VERSION_CODE="${VERSION_CODE}" \
+            -PNUMETRON_VERSION_NAME="${VERSION_NAME}" \
+            -PENABLE_SELF_UPDATE="${ENABLE_SELF_UPDATE}"
+
+      - name: Collect APK, changelog & latest.json
+        run: |
+          mkdir -p release
+          APK_SRC="android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_SRC" ]; then
+            echo "APK release tidak ditemukan di $APK_SRC"
+            find android/app/build/outputs -maxdepth 6 -type f || true
+            exit 1
+          fi
+          cp "$APK_SRC" release/latest.apk
+
+          {
+            echo "Perubahan pada build ${VERSION_CODE} (v${VERSION_NAME}):"
+            git log -n 15 --no-merges --pretty=format:"- %s (%h)"
+            echo
+          } > release/changelog.txt
+
+          node scripts/generate-latest-json.mjs \
+            --apk release/latest.apk \
+            --version-code "${VERSION_CODE}" \
+            --version-name "${VERSION_NAME}" \
+            --changelog-file release/changelog.txt \
+            --out release/latest.json \
+            --max-mb 20
+
+          SHA256="$(node -e "console.log(JSON.parse(require('fs').readFileSync('release/latest.json','utf8')).sha256)")"
+          {
+            echo "## Numetron v${VERSION_NAME} (build ${VERSION_CODE})"
+            echo
+            cat release/changelog.txt
+            echo
+            echo "**APK:** \`latest.apk\` ($(du -h release/latest.apk | cut -f1))"
+            echo
+            echo "**SHA-256:** \`${SHA256}\`"
+            echo
+            echo "**Self-update:** \`${ENABLE_SELF_UPDATE}\`"
+          } > release/RELEASE_NOTES.md
+          echo "----- latest.json"
+          cat release/latest.json
+          echo "----- ukuran APK"
+          ls -lh release/latest.apk
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: numetron-build-${{ env.VERSION_CODE }}
+          path: |
+            release/latest.apk
+            release/latest.json
+            release/RELEASE_NOTES.md
+          retention-days: 30
+
+      - name: Publish GitHub Release (latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION_NAME }}-b${{ env.VERSION_CODE }}
+          name: Numetron v${{ env.VERSION_NAME }} (build ${{ env.VERSION_CODE }})
+          body_path: release/RELEASE_NOTES.md
+          files: |
+            release/latest.apk
+            release/latest.json
+          draft: false
+          prerelease: false
+          make_latest: true

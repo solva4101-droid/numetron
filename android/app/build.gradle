@@ -1,0 +1,114 @@
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
+// ---------------------------------------------------------------------------
+// Flags build (bisa dioverride lewat -P... dari CI / command line):
+//   -PNUMETRON_VERSION_CODE=1042  -PNUMETRON_VERSION_NAME=1.0.0
+//   -PENABLE_SELF_UPDATE=true|false
+// ---------------------------------------------------------------------------
+def enableSelfUpdate = (project.findProperty("ENABLE_SELF_UPDATE") ?: "true").toString().trim().equalsIgnoreCase("true")
+def numetronVersionCode = (project.findProperty("NUMETRON_VERSION_CODE") ?: "1").toString().trim().toInteger()
+def numetronVersionName = (project.findProperty("NUMETRON_VERSION_NAME") ?: "1.0.0").toString().trim()
+
+// Keystore rilis konsisten: android/keystore.properties (tidak di-commit) berisi
+// storeFile, storePassword, keyAlias, keyPassword. Tanpa file ini build release
+// memakai debug keystore (hanya untuk uji lokal; update antar-build butuh keystore tetap).
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+def hasReleaseKeystore = keystorePropertiesFile.exists()
+if (hasReleaseKeystore) {
+    keystorePropertiesFile.withInputStream { stream -> keystoreProperties.load(stream) }
+} else {
+    logger.warn("[Numetron] android/keystore.properties tidak ditemukan — release memakai debug signing (tidak untuk distribusi/self-update).")
+}
+
+android {
+    namespace = "app.numetron.mobile"
+    compileSdk = rootProject.ext.compileSdkVersion
+
+    defaultConfig {
+        applicationId "app.numetron.mobile"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode numetronVersionCode
+        versionName numetronVersionName
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField "boolean", "ENABLE_SELF_UPDATE", "${enableSelfUpdate}"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    // Overlay izin Android sesuai flag self-update:
+    // true  → tambah REQUEST_INSTALL_PACKAGES (sideload/pribadi).
+    // false → hapus INTERNET (mis. rilis Play Store, fitur update nonaktif).
+    sourceSets {
+        release {
+            manifest.srcFile enableSelfUpdate
+                ? 'src/selfUpdate/AndroidManifest.xml'
+                : 'src/noSelfUpdate/AndroidManifest.xml'
+        }
+        debug {
+            manifest.srcFile enableSelfUpdate
+                ? 'src/selfUpdate/AndroidManifest.xml'
+                : 'src/noSelfUpdate/AndroidManifest.xml'
+        }
+    }
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            release {
+                storeFile rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword keystoreProperties.getProperty("storePassword")
+                keyAlias keystoreProperties.getProperty("keyAlias")
+                keyPassword keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

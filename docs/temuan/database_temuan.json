@@ -1,0 +1,66 @@
+{
+  "project": "Numetron",
+  "schema_version": 1,
+  "last_updated": "2026-12-17T00:00:00+07:00",
+  "total_issues": 4,
+  "summary": {
+    "belum_diperbaiki": 1,
+    "sedang_dikerjakan": 0,
+    "sudah_diperbaiki": 3,
+    "ditolak": 0
+  },
+  "issues": [
+    {
+      "id": "NMT-SEC-001",
+      "category": "SEC",
+      "severity": "Sedang",
+      "status": "SUDAH_DIPERBAIKI",
+      "title": "AppUpdatePlugin menerima URL non-HTTPS dan tidak membatasi ukuran unduhan APK",
+      "component": "android/app/src/main/java/app/numetron/mobile/AppUpdatePlugin.java",
+      "evidence": "openFollowingRedirects mengizinkan protokol http/https; downloadApk tidak punya batas maksimal ukuran saat Content-Length tidak ada/tidak sesuai ekspektasi selain expectedSize opsional.",
+      "impact": "Feed/redirect yang salah atau berbahaya bisa memaksa unduhan lewat HTTP atau mengisi cache dengan file besar.",
+      "fix": "Batasi redirect/URL ke HTTPS saja; tambah MAX_APK_BYTES (30 MB) dan tolak saat header/stream melebihi batas aman.",
+      "test_evidence": "npm test lulus (11 file, 179 test). npm run build lulus. npx cap sync android sukses. Verifikasi kode statis pada AppUpdatePlugin.java.",
+      "updated_at": "2026-12-17"
+    },
+    {
+      "id": "NMT-UX-001",
+      "category": "UX",
+      "severity": "Sedang",
+      "status": "SUDAH_DIPERBAIKI",
+      "title": "Belum ada indikator progres sebelum vs sesudah untuk sesi Perkuat Bagian Ini (FR-5/v1.0)",
+      "component": "src/pages/ResultPage.tsx; src/engine/drillProgress.ts",
+      "evidence": "PRD_APK.md FR-5 mensyaratkan indikator progres kelemahan setelah sesi drill (contoh: Perkalian 7 membaik dari 4,1 dtk -> 2,8 dtk). ResultPage sebelumnya belum menampilkan perbandingan before/after.",
+      "impact": "Pengguna tidak melihat dampak latihan drill secara langsung.",
+      "fix": "Tambah engine drillProgress (pure) + DrillProgressCard + integrasi ResultPage; baseline diambil dari config.drill.before, hasil dari attempt fokus (median thinking time non-outlier + akurasi).",
+      "test_evidence": "tests/drillProgress.test.ts (14 test baru) lulus; total npm test 11 file/179 test lulus; npm run build lulus.",
+      "updated_at": "2026-12-17"
+    },
+    {
+      "id": "NMT-BUILD-001",
+      "category": "BUILD",
+      "severity": "Rendah",
+      "status": "SUDAH_DIPERBAIKI",
+      "title": "Aset ikon/splash Android masih template bawaan Capacitor dan colors.xml berisi komentar XML tidak valid",
+      "component": "android/app/src/main/res/*",
+      "evidence": "Resource masih memakai ic_launcher/splash PNG template Capacitor dan warna hijau default. colors.xml memuat komentar dengan '--' sehingga parser XML menolak.",
+      "impact": "Branding tidak konsisten; potensi error parsing resource XML pada tools yang ketat.",
+      "fix": "Ganti ke ikon adaptif vektor Numetron (background/foreground/monochrome) + splash.xml vektor; hapus PNG template; perbaiki komentar colors.xml.",
+      "test_evidence": "Pemeriksaan parse XML 15 file: valid. npx cap sync android sukses. npm run build lulus.",
+      "updated_at": "2026-12-17"
+    },
+    {
+      "id": "NMT-REL-001",
+      "category": "REL",
+      "severity": "Tinggi",
+      "status": "BELUM_DIPERBAIKI",
+      "title": "Rilis APK end-to-end belum diverifikasi (CI/build device nyata)",
+      "component": ".github/workflows/android-build.yml; android/",
+      "evidence": "Lingkungan lokal tidak punya Android SDK dan hanya punya JDK 17 (butuh JDK 21). Repo belum git; secrets keystore GitHub belum diisi; workflow belum pernah dijalankan; belum ada smoke test device Android nyata.",
+      "impact": "Belum ada artefak APK yang tervalidasi di device; risiko masalah signing/permission/install/update hanya bisa dipastikan setelah build+uji nyata.",
+      "fix": "Init/push repo, isi secrets keystore, jalankan workflow Android Release Build, uji APK di device (instal, background/back, export/import, update OTA, verifikasi data IndexedDB tetap ada).",
+      "test_evidence": "Belum ada (blocker environment/proses rilis).",
+      "updated_at": "2026-12-17"
+    }
+  ]
+}

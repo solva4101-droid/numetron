@@ -1,0 +1,237 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------------------------------------------------------------------------
+   Token tema — Light (default) & Dark (kelas .dark pada <html>)
+   Default mengikuti prefers-color-scheme; pengguna dapat memaksa Light/Dark.
+--------------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+  --app-bg: #f2f4f7;
+  --app-panel: #ffffff;
+  --app-panel-2: #f6f8fa;
+  --app-line: #e2e8f0;
+  --app-ink: #0b1220;
+  --app-muted: #5f6f83;
+  --app-accent: #0d9488;
+  --app-accent-strong: #0f766e;
+  --app-accent-ink: #ffffff;
+  --app-accent-soft: #d7f3ee;
+  --app-good: #15803d;
+  --app-bad: #dc2626;
+  --app-warn: #b45309;
+}
+
+.dark {
+  color-scheme: dark;
+  --app-bg: #070c11;
+  --app-panel: #0f1720;
+  --app-panel-2: #16212d;
+  --app-line: #223041;
+  --app-ink: #eaf1f8;
+  --app-muted: #90a3b8;
+  --app-accent: #2dd4bf;
+  --app-accent-strong: #5eead4;
+  --app-accent-ink: #04201d;
+  --app-accent-soft: #0f3a35;
+  --app-good: #4ade80;
+  --app-bad: #f87171;
+  --app-warn: #fbbf24;
+}
+
+@theme inline {
+  --color-app: var(--app-bg);
+  --color-panel: var(--app-panel);
+  --color-panel2: var(--app-panel-2);
+  --color-line: var(--app-line);
+  --color-ink: var(--app-ink);
+  --color-muted: var(--app-muted);
+  --color-accent: var(--app-accent);
+  --color-accent-strong: var(--app-accent-strong);
+  --color-accent-ink: var(--app-accent-ink);
+  --color-accent-soft: var(--app-accent-soft);
+  --color-good: var(--app-good);
+  --color-bad: var(--app-bad);
+  --color-warn: var(--app-warn);
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    height: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100%;
+    margin: 0;
+    background-color: var(--app-bg);
+    color: var(--app-ink);
+    font-family:
+      ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  #root {
+    min-height: 100dvh;
+  }
+
+  button {
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  input {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--app-accent);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-panel;
+  }
+
+  .btn-primary {
+    @apply inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-accent px-5 text-sm font-bold text-accent-ink transition active:scale-[0.98] hover:bg-accent-strong disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .btn-secondary {
+    @apply inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-line bg-panel px-5 text-sm font-semibold text-ink transition active:scale-[0.98] hover:bg-panel2 disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .btn-ghost {
+    @apply inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-transparent px-5 text-sm font-semibold text-muted transition active:scale-[0.98] hover:bg-panel2 hover:text-ink disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .field-label {
+    @apply text-[11px] font-bold uppercase tracking-[0.14em] text-muted;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Utilitas khusus
+--------------------------------------------------------------------------- */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-top {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+.safe-bottom {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+/* ---------------------------------------------------------------------------
+   Animasi ringan (tanpa aset)
+--------------------------------------------------------------------------- */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes count-pop {
+  0% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+  22% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+}
+
+@keyframes ring-pulse {
+  0% {
+    box-shadow: 0 0 0 0 var(--app-accent);
+    opacity: 0.5;
+  }
+  100% {
+    box-shadow: 0 0 0 22px transparent;
+    opacity: 0;
+  }
+}
+
+.animate-fade {
+  animation: fade-in 0.2s ease-out both;
+}
+.animate-pop {
+  animation: pop-in 0.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.animate-slide-up {
+  animation: slide-up 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.animate-count {
+  animation: count-pop 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,20 @@
+node_modules
+dist
+dist-ssr
+*.local
+.DS_Store
+coverage
+.vite
+# Android / Capacitor
+android/.gradle
+android/build
+android/app/build
+android/app/release
+android/local.properties
+android/app/src/main/assets/public
+android/keystore.properties
+*.jks
+*.keystore
+!android/app/debug.keystore
+# Artefak rilis lokal / CI
+release

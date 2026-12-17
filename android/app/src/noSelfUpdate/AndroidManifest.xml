@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Overlay untuk build tanpa self-update (ENABLE_SELF_UPDATE=false, mis. Play Store):
+     hapus izin INTERNET karena update check tidak pernah dijalankan. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+</manifest>

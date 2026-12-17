@@ -57,18 +57,18 @@ jobs:
             exit 1
           fi
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          if [ -d "$ANDROID_HOME/platforms/android-37" ]; then
-            echo "platforms;android-37 sudah tersedia di $ANDROID_HOME"
+          if ls -d "$ANDROID_HOME"/platforms/android-37* >/dev/null 2>&1; then
+            echo "platforms;android-37* sudah tersedia di $ANDROID_HOME"
+          elif "$SDKMANAGER" "platform-tools" "platforms;android-37.0" > /dev/null 2>&1; then
+            echo "platforms;android-37.0 terpasang"
           elif "$SDKMANAGER" "platform-tools" "platforms;android-37" > /dev/null 2>&1; then
-            echo "platforms;android-37 terpasang (channel stable)"
-          elif "$SDKMANAGER" --channel=3 "platform-tools" "platforms;android-37" > /dev/null 2>&1; then
-            echo "platforms;android-37 terpasang (channel preview)"
+            echo "platforms;android-37 terpasang"
           else
-            echo "platforms;android-37 tidak ditemukan; daftar platform tersedia:"
+            echo "platforms;android-37.0 gagal dipasang; daftar platform tersedia:"
             "$SDKMANAGER" --list | grep "platforms;android-" || true
             exit 1
           fi
-          "$SDKMANAGER" --channel=3 "build-tools;37.0.0" > /dev/null 2>&1 || "$SDKMANAGER" "build-tools;36.0.0" > /dev/null 2>&1 || true
+          "$SDKMANAGER" "build-tools;37.0.0" > /dev/null 2>&1 || "$SDKMANAGER" "build-tools;36.0.0" > /dev/null 2>&1 || true
           echo "ANDROID_HOME=${ANDROID_HOME}"
           echo "SDKMANAGER=${SDKMANAGER}"
 

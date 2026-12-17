@@ -270,5 +270,5 @@ export function PencilIcon(props: IconProps) {
   );
 }
 export function LogoGlyph({ className }: { className?: string }) {
-  return <img src="/tuno-logo.jpg" alt="" aria-hidden="true" className={className} style={{ borderRadius: 8, objectFit: 'cover' }} />;
+  return <img src="/tuno-logo.png" alt="" aria-hidden="true" className={className} style={{ borderRadius: 8, objectFit: 'cover' }} />;
 }

@@ -269,6 +269,16 @@ export function PencilIcon(props: IconProps) {
     </svg>
   );
 }
+// @ts-ignore - Vite raw SVG import
+import tunoSvgRaw from '../assets/tuno-logo.svg?raw';
+
 export function LogoGlyph({ className }: { className?: string }) {
-  return <img src="/tuno-logo.png" alt="" aria-hidden="true" className={className} style={{ borderRadius: 8, objectFit: 'cover' }} />;
+  const inner = (tunoSvgRaw as string)
+    .replace(/^[\s\S]*?<svg[^>]*>/, '')
+    .replace(/<\/svg>\s*$/, '');
+  return (
+    <svg viewBox="0 0 3264 3264" className={className} aria-hidden="true" focusable="false">
+      <g dangerouslySetInnerHTML={{ __html: inner }} />
+    </svg>
+  );
 }
